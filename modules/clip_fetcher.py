@@ -90,8 +90,7 @@ def fetch_clip(source: str, dest_path: Path, cache_dir: Path | None = None) -> P
         "no_warnings": True,
         "noplaylist": True,
         "remote_components": ["ejs:github"],
-        "js_runtimes": {"node": {}, "deno": {}},
-        "extractor_args": {"youtube": {"player_client": ["tv", "web", "android_vr"]}},
+        "js_runtimes": {"deno": {}, "node": {}},
     }
     cookiefile = get_ytdlp_cookiefile()
     if cookiefile:
@@ -105,7 +104,6 @@ def fetch_clip(source: str, dest_path: Path, cache_dir: Path | None = None) -> P
             raise
         fallback_opts = dict(ydl_opts)
         fallback_opts["format"] = "b/bv*+ba/best"
-        fallback_opts["extractor_args"] = {"youtube": {"player_client": ["web_safari", "mweb", "web"]}}
         with yt_dlp.YoutubeDL(fallback_opts) as ydl:
             ydl.download([source])
 
