@@ -2,14 +2,55 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import yt_dlp
+
+import config
+
+
+def get_ytdlp_cookiefile() -> str | None:
+    """Resolve an optional Netscape cookies.txt path for yt-dlp.
+
+    Supports:
+      1. YTDLP_COOKIES_FILE env var pointing to an existing file
+      2. YOUTUBE_COOKIES env var containing raw or base64-encoded Netscape cookies
+      3. Local cookies.txt at the project root
+    """
+    explicit = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
+    if explicit:
+        exp_path = Path(explicit)
+        if exp_path.exists() and exp_path.stat().st_size > 0:
+            return str(exp_path)
+
+    raw = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if raw:
+        text = raw
+        if "# Netscape HTTP Cookie File" not in raw and "\t" not in raw:
+            try:
+                decoded = base64.b64decode(raw, validate=False).decode("utf-8", errors="ignore")
+                if "\t" in decoded or "youtube.com" in decoded:
+                    text = decoded
+            except Exception:
+                pass
+        config.WORK_DIR.mkdir(parents=True, exist_ok=True)
+        cookie_path = config.WORK_DIR / "yt_cookies.txt"
+        cookie_path.write_text(text.replace("\r\n", "\n"), encoding="utf-8", newline="\n")
+        if cookie_path.exists() and cookie_path.stat().st_size > 0:
+            return str(cookie_path)
+
+    local_cookies = config.BASE_DIR / "cookies.txt"
+    if local_cookies.exists() and local_cookies.stat().st_size > 0:
+        return str(local_cookies)
+
+    return None
 
 
 def is_url(source: str) -> bool:
@@ -49,6 +90,9 @@ def fetch_clip(source: str, dest_path: Path, cache_dir: Path | None = None) -> P
         "no_warnings": True,
         "noplaylist": True,
     }
+    cookiefile = get_ytdlp_cookiefile()
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([source])
 
