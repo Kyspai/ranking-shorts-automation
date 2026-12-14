@@ -9,3 +9,5 @@ work/
 cache/
 reports/*.json
 reports/*.md
+cookies.txt
+*.cookies.txt
