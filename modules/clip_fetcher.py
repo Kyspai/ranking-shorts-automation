@@ -1,0 +1,115 @@
+"""Clip downloading (local paths & URLs via yt-dlp) and ffprobe inspection."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import yt_dlp
+
+
+def is_url(source: str) -> bool:
+    s = source.strip().lower()
+    return s.startswith("http://") or s.startswith("https://")
+
+
+def fetch_clip(source: str, dest_path: Path, cache_dir: Path | None = None) -> Path:
+    """Resolve a local video file or download a remote video URL to dest_path."""
+    dest_path = Path(dest_path)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if not is_url(source):
+        src_path = Path(source)
+        if not src_path.exists():
+            raise FileNotFoundError(f"Local clip source not found: {source}")
+        if src_path.resolve() != dest_path.resolve():
+            shutil.copy2(src_path, dest_path)
+        return dest_path
+
+    # Check cache first to avoid re-downloading identical URLs
+    cache_file: Path | None = None
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        url_hash = hashlib.sha256(source.strip().encode("utf-8")).hexdigest()[:16]
+        cache_file = cache_dir / f"{url_hash}.mp4"
+        if cache_file.exists() and cache_file.stat().st_size > 0:
+            shutil.copy2(cache_file, dest_path)
+            return dest_path
+
+    out_template = str(dest_path.with_suffix("")) + ".%(ext)s"
+    ydl_opts = {
+        "format": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
+        "merge_output_format": "mp4",
+        "outtmpl": out_template,
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+    }
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        ydl.download([source])
+
+    if not dest_path.exists():
+        # Fallback if yt-dlp saved under another extension before remux
+        candidates = list(dest_path.parent.glob(f"{dest_path.stem}.*"))
+        if not candidates:
+            raise RuntimeError(f"yt-dlp completed but no output file found for {source}")
+        downloaded = candidates[0]
+        if downloaded.suffix.lower() != ".mp4":
+            shutil.move(str(downloaded), str(dest_path))
+
+    if cache_file is not None and dest_path.exists():
+        shutil.copy2(dest_path, cache_file)
+
+    return dest_path
+
+
+def probe_video(path: Path) -> dict[str, Any]:
+    """Inspect video metadata using ffprobe."""
+    cmd = [
+        "ffprobe",
+        "-v",
+        "quiet",
+        "-print_format",
+        "json",
+        "-show_format",
+        "-show_streams",
+        str(path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    data = json.loads(res.stdout)
+
+    streams = data.get("streams", [])
+    fmt = data.get("format", {})
+
+    video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+
+    width = int(video_stream.get("width", 0)) if video_stream else 0
+    height = int(video_stream.get("height", 0)) if video_stream else 0
+    codec_name = video_stream.get("codec_name", "") if video_stream else ""
+
+    duration = float(fmt.get("duration") or (video_stream or {}).get("duration") or 0.0)
+
+    fps = 30.0
+    if video_stream and video_stream.get("r_frame_rate"):
+        num_str, _, den_str = video_stream["r_frame_rate"].partition("/")
+        try:
+            num, den = float(num_str), float(den_str or 1.0)
+            if den > 0:
+                fps = num / den
+        except ValueError:
+            pass
+
+    return {
+        "width": width,
+        "height": height,
+        "duration": duration,
+        "fps": round(fps, 3),
+        "video_codec": codec_name,
+        "has_audio": audio_stream is not None,
+        "audio_codec": audio_stream.get("codec_name", "") if audio_stream else "",
+    }
