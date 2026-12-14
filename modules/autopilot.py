@@ -580,7 +580,7 @@ def run_usa_autopilot(
         "title_line1": topic["title_line1"],
         "title_line2": topic["title_line2"],
         "highlight_words": topic["highlight_words"],
-        "highlight_color": config.HIGHLIGHT_COLOR,
+        "highlight_color": config.pick_accent_color(slug),
         "playback_order": order,
         "channel_handle": "",
         "sfx_enabled": True,
