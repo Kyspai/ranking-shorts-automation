@@ -2,8 +2,8 @@
   "name": "ep01_publish_ready",
   "mode": "voiceover",
   "title_line1": "RANKING UNREAL",
-  "title_line2": "FOOTBALL MOMENTS",
-  "highlight_words": "FOOTBALL MOMENTS",
+  "title_line2": "OVERHEAD GOALS",
+  "highlight_words": "OVERHEAD GOALS",
   "highlight_color": "#00E5FF",
   "playback_order": "shuffle",
   "channel_handle": "",
@@ -11,43 +11,43 @@
   "clips": [
     {
       "rank": 5,
-      "label": "Dirty Elastico",
-      "source": "https://www.youtube.com/watch?v=JAPsc6bhjaE",
-      "start": 1.0,
+      "label": "Flying Volley",
+      "source": "https://www.youtube.com/watch?v=KrJgTnCaV5c",
+      "start": 0.5,
       "duration": 6.5,
-      "commentary": "Starting at number five, watch how quick those feet move in tight space, leaving two defenders guessing."
+      "commentary": "Starting at number five, watch the timing on this flying mid air volley straight into the corner."
     },
     {
       "rank": 4,
-      "label": "Ankle Breaker",
-      "source": "https://www.youtube.com/watch?v=2sSOG3LcdRQ",
-      "start": 1.0,
-      "duration": 6.5,
-      "commentary": "At number four, one fake touch sends the entire back line the wrong way in half a second."
+      "label": "Shaqiri Rocket",
+      "source": "https://www.youtube.com/watch?v=NAhJor6C4ik",
+      "start": 2.0,
+      "duration": 6.8,
+      "commentary": "At number four, Shaqiri spots the ball on the edge of the box and pulls off pure acrobatics."
     },
     {
       "rank": 3,
-      "label": "Pure Filth",
-      "source": "https://www.youtube.com/watch?v=KrJgTnCaV5c",
-      "start": 1.0,
-      "duration": 6.5,
-      "commentary": "Number three is pure street football filth, zero fear and complete control under pressure."
+      "label": "Carroll Scissor",
+      "source": "https://www.youtube.com/watch?v=qiQ6xPsZjPc",
+      "start": 2.0,
+      "duration": 6.8,
+      "commentary": "Number three is Andy Carroll launching himself horizontally for an unstoppable scissor kick."
     },
     {
       "rank": 2,
-      "label": "Neymar Magic",
-      "source": "https://www.youtube.com/watch?v=_jAC0B_MNBE",
-      "start": 1.0,
+      "label": "Messi Bicycle",
+      "source": "https://www.youtube.com/watch?v=fp4Z-3-BHGE",
+      "start": 2.0,
       "duration": 6.8,
-      "commentary": "Coming in at number two, classic Neymar magic that makes world class defending look completely hopeless."
+      "commentary": "Coming in at number two, even Lionel Messi adds a calm chest control and bicycle finish."
     },
     {
       "rank": 1,
-      "label": "Bicycle Winner",
-      "source": "https://www.youtube.com/watch?v=L0aVj_qIDd8",
-      "start": 3.0,
+      "label": "Rooney Derby",
+      "source": "https://www.youtube.com/watch?v=qZV9UWY5wwY",
+      "start": 2.5,
       "duration": 7.5,
-      "commentary": "And taking number one, an outrageous overhead bicycle kick from outside the box that wins the match."
+      "commentary": "And taking number one, Wayne Rooney silences the Manchester derby with the cleanest overhead kick ever."
     }
   ]
 }
