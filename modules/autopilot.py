@@ -14,7 +14,7 @@ from typing import Any
 import yt_dlp
 
 import config
-from modules.clip_fetcher import detect_climax_start, fetch_clip, probe_video
+from modules.clip_fetcher import detect_climax_start, fetch_clip, get_ytdlp_cookiefile, probe_video
 from modules.competitor_analyzer import analyze_channel
 from modules.video_builder import build_ranking_video
 from modules.youtube_uploader import has_youtube_credentials, upload_short
@@ -251,7 +251,11 @@ def _discover_real_clips(
     """Search YouTube, sort candidates by view_count descending, and verify top clips."""
     candidates: list[dict[str, Any]] = []
     seen_ids = set(used_ids)
-    ydl = yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True})
+    ydl_opts: dict[str, Any] = {"extract_flat": True, "quiet": True, "no_warnings": True}
+    cookiefile = get_ytdlp_cookiefile()
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
+    ydl = yt_dlp.YoutubeDL(ydl_opts)
 
     for q in queries:
         print(f"[autopilot] Searching: {q}")
