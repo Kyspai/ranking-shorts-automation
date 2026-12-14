@@ -77,7 +77,7 @@ RANK_COLORS = {
 DEFAULT_RANK_COLOR = "#FFFFFF"
 
 # TTS configuration (single consistent voice per video)
-EDGE_DEFAULT_VOICE = "en-US-AndrewNeural"
+EDGE_DEFAULT_VOICE = "en-US-GuyNeural"
 GEMINI_DEFAULT_VOICE = "Sadaltager"
 
 
