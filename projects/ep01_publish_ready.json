@@ -1,0 +1,53 @@
+{
+  "name": "ep01_publish_ready",
+  "mode": "voiceover",
+  "title_line1": "RANKING UNREAL",
+  "title_line2": "FOOTBALL MOMENTS",
+  "highlight_words": "FOOTBALL MOMENTS",
+  "highlight_color": "#00E5FF",
+  "playback_order": "shuffle",
+  "channel_handle": "",
+  "sfx_enabled": true,
+  "clips": [
+    {
+      "rank": 5,
+      "label": "Dirty Elastico",
+      "source": "https://www.youtube.com/watch?v=JAPsc6bhjaE",
+      "start": 1.0,
+      "duration": 6.5,
+      "commentary": "Starting at number five, watch how quick those feet move in tight space, leaving two defenders guessing."
+    },
+    {
+      "rank": 4,
+      "label": "Ankle Breaker",
+      "source": "https://www.youtube.com/watch?v=2sSOG3LcdRQ",
+      "start": 1.0,
+      "duration": 6.5,
+      "commentary": "At number four, one fake touch sends the entire back line the wrong way in half a second."
+    },
+    {
+      "rank": 3,
+      "label": "Pure Filth",
+      "source": "https://www.youtube.com/watch?v=KrJgTnCaV5c",
+      "start": 1.0,
+      "duration": 6.5,
+      "commentary": "Number three is pure street football filth, zero fear and complete control under pressure."
+    },
+    {
+      "rank": 2,
+      "label": "Neymar Magic",
+      "source": "https://www.youtube.com/watch?v=_jAC0B_MNBE",
+      "start": 1.0,
+      "duration": 6.8,
+      "commentary": "Coming in at number two, classic Neymar magic that makes world class defending look completely hopeless."
+    },
+    {
+      "rank": 1,
+      "label": "Bicycle Winner",
+      "source": "https://www.youtube.com/watch?v=L0aVj_qIDd8",
+      "start": 3.0,
+      "duration": 7.5,
+      "commentary": "And taking number one, an outrageous overhead bicycle kick from outside the box that wins the match."
+    }
+  ]
+}
