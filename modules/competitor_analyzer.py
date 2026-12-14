@@ -14,6 +14,7 @@ from typing import Any
 import yt_dlp
 
 import config
+from modules.clip_fetcher import get_ytdlp_cookiefile
 
 STOPWORDS = {
     "the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "for", "with",
@@ -158,13 +159,16 @@ def _enrich_ideas_with_gemini(channel_name: str, outliers: list[dict[str, Any]])
 def analyze_channel(channel: str, limit: int = 30, output_dir: Path | None = None) -> dict[str, Any]:
     """Fetch a channel's Shorts metadata via yt-dlp and compute a competitor breakdown."""
     url = normalize_channel_shorts_url(channel)
-    ydl_opts = {
+    cookiefile = get_ytdlp_cookiefile()
+    ydl_opts: dict[str, Any] = {
         "extract_flat": True,
         "playlistend": limit,
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
     }
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -191,7 +195,9 @@ def analyze_channel(channel: str, limit: int = 30, output_dir: Path | None = Non
     if missing_indices:
         def _hydrate(idx: int) -> tuple[int, dict[str, Any]]:
             item_url = videos[idx]["url"]
-            opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+            opts: dict[str, Any] = {"quiet": True, "no_warnings": True, "skip_download": True}
+            if cookiefile:
+                opts["cookiefile"] = cookiefile
             try:
                 with yt_dlp.YoutubeDL(opts) as item_ydl:
                     meta = item_ydl.extract_info(item_url, download=False)
