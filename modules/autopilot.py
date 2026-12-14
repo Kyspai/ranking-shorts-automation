@@ -36,6 +36,12 @@ BANNED_TITLE_TERMS = (
     "ai generated",
     "full movie",
     "reaction compilation",
+    "captain tsubasa",
+    "ctdt",
+    "dream team",
+    "anime",
+    "video game",
+    "cartoon",
 )
 
 
@@ -266,7 +272,7 @@ def _discover_real_clips(
             low_title = title.lower()
             if any(bad in low_title for bad in BANNED_TITLE_TERMS):
                 continue
-            if dur and (dur < 6.0 or dur > 90.0):
+            if dur and (dur < 6.0 or dur > 60.0):
                 continue
 
             candidates.append({
@@ -274,9 +280,10 @@ def _discover_real_clips(
                 "url": url,
                 "title": title,
                 "views": views,
+                "dur": dur,
             })
 
-    # Prioritize highest-view viral clips first (stable sort keeps search relevance on ties)
+    # Prioritize highest-view viral clips (visual director handles exact start/end slicing)
     candidates.sort(key=lambda x: x["views"], reverse=True)
     print(f"[autopilot] Ranked {len(candidates)} candidate clips by view_count (top={candidates[0]['views']:,} views)" if candidates else "[autopilot] No candidates found")
 
@@ -315,27 +322,76 @@ def _discover_real_clips(
     return verified
 
 
-def _extract_climax_frame(video_path: Path, timestamp_sec: float, out_jpg: Path) -> bytes | None:
-    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+def _build_timestamped_contact_sheet(
+    video_path: Path,
+    total_dur: float,
+    out_jpg: Path,
+    cols: int = 5,
+    rows: int = 3,
+) -> bytes | None:
+    """Create a 5x3 timestamped contact sheet across the clip so Gemini can pick exact start/end."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    total_tiles = cols * rows
+    tile_dir = out_jpg.parent / f"tiles_{video_path.stem}"
+    tile_dir.mkdir(parents=True, exist_ok=True)
+    for old in tile_dir.glob("*.jpg"):
+        old.unlink()
+
+    start_t = min(0.3, total_dur * 0.05)
+    end_t = max(start_t + 0.5, total_dur - 0.3)
+    span = max(0.5, end_t - start_t)
+    fps_val = total_tiles / span
+
     try:
         subprocess.run(
             [
                 "ffmpeg",
                 "-y",
                 "-ss",
-                f"{max(0.0, timestamp_sec):.2f}",
+                f"{start_t:.2f}",
+                "-t",
+                f"{span:.2f}",
                 "-i",
                 str(video_path),
-                "-vframes",
-                "1",
                 "-vf",
-                "scale=640:-2",
-                str(out_jpg),
+                f"fps={fps_val:.4f},scale=256:-2",
+                "-frames:v",
+                str(total_tiles),
+                str(tile_dir / "tile_%02d.jpg"),
             ],
             check=True,
             capture_output=True,
         )
-        return out_jpg.read_bytes() if out_jpg.exists() else None
+        tile_files = sorted(tile_dir.glob("tile_*.jpg"))[:total_tiles]
+        if not tile_files:
+            return None
+
+        sample = Image.open(tile_files[0])
+        tw, th = sample.size
+        sample.close()
+
+        sheet = Image.new("RGB", (tw * cols, th * rows), (12, 12, 12))
+        draw = ImageDraw.Draw(sheet)
+        font = ImageFont.truetype(config.LABEL_FONT_PATH, size=22) if config.LABEL_FONT_PATH else ImageFont.load_default()
+
+        for idx, tf in enumerate(tile_files):
+            r = idx // cols
+            c = idx % cols
+            x0, y0 = c * tw, r * th
+            with Image.open(tf) as im:
+                sheet.paste(im.resize((tw, th)), (x0, y0))
+            ts = start_t + (idx + 0.5) * (span / len(tile_files))
+            ts = min(ts, total_dur)
+            label = f"{ts:.1f}s"
+            bbox = draw.textbbox((0, 0), label, font=font)
+            lw, lh = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            draw.rectangle([x0 + 4, y0 + 4, x0 + lw + 14, y0 + lh + 12], fill=(0, 0, 0))
+            draw.text((x0 + 9, y0 + 6), label, font=font, fill=(255, 225, 0))
+
+        out_jpg.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(out_jpg, format="JPEG", quality=85)
+        return out_jpg.read_bytes()
     except Exception:
         return None
 
@@ -344,7 +400,7 @@ def _generate_clip_aware_script(
     topic: dict[str, Any],
     clips: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Use Gemini Vision on each clip's climax frame to write bespoke labels, commentaries, and ranking."""
+    """Use Gemini Vision on each clip's timestamped contact sheet to pick start/end, labels & script."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
@@ -357,11 +413,15 @@ def _generate_clip_aware_script(
         clip_lines: list[str] = []
 
         for idx, c in enumerate(clips):
-            snap_t = float(c["start_sec"]) + float(c["target_dur"]) * 0.60
-            jpg_bytes = _extract_climax_frame(c["local_path"], snap_t, frame_dir / f"{c['id']}.jpg")
-            clip_lines.append(f"Clip {idx}: title='{c['title']}', views={c['views']:,}")
+            dur = float(c["meta"]["duration"])
+            jpg_bytes = _build_timestamped_contact_sheet(
+                c["local_path"], dur, frame_dir / f"sheet_{c['id']}.jpg"
+            )
+            clip_lines.append(
+                f"Clip {idx}: total_duration={dur:.1f}s, title='{c['title']}', views={c['views']:,}"
+            )
             if jpg_bytes:
-                input_blocks.append({"type": "text", "text": f"Clip {idx} climax frame:"})
+                input_blocks.append({"type": "text", "text": f"Clip {idx} 15-frame timestamped timeline (0s to {dur:.1f}s):"})
                 input_blocks.append({
                     "type": "image",
                     "data": base64.b64encode(jpg_bytes).decode("ascii"),
@@ -369,16 +429,20 @@ def _generate_clip_aware_script(
                 })
 
         prompt = (
-            f"You are writing the script for a viral US YouTube Ranking Short titled "
+            f"You are directing a viral US YouTube Ranking Short titled "
             f"'{topic['title_line1']} {topic['title_line2']}'.\n"
             f"Here are the 5 verified clips:\n" + "\n".join(clip_lines) + "\n\n"
-            f"Inspect each clip's frame and title carefully. Return a JSON object with:\n"
+            f"Read the yellow timestamps (e.g. '12.4s') on each 5x3 contact sheet carefully. "
+            f"Return a JSON object with:\n"
             f"1) 'ordered_clips': array of exactly 5 objects covering clip_index 0..4, ranked 5 down to 1 "
             f"(rank 1 MUST be the most shocking/impressive clip):\n"
             f"   - clip_index (int 0..4)\n"
             f"   - rank (int 1..5, unique)\n"
+            f"   - start_sec (float >= 0, right before the buildup/action starts)\n"
+            f"   - end_sec (float <= total_duration, MUST be STRICTLY AFTER the save/catch/escape/payoff is 100% "
+            f"COMPLETE plus reaction — NEVER cut mid-action! Choose end_sec - start_sec between 6.5 and 9.0 seconds)\n"
             f"   - label (2 crisp words describing what actually happens in THAT clip)\n"
-            f"   - commentary (10-15 words punchy US English narration specifically describing THAT clip, "
+            f"   - commentary (10-14 words punchy US English narration specifically describing THAT clip, "
             f"referencing its rank like 'At number three...' or 'Taking number one...')\n"
             f"2) 'yt_title': high-CTR English title under 75 chars ending with #shorts."
         )
@@ -410,13 +474,36 @@ def _generate_clip_aware_script(
             comm = str(item.get("commentary") or "").strip()
             if c_idx not in range(5) or rk not in range(1, 6) or not lbl or not comm:
                 return None
+
+            total_dur = float(clips[c_idx]["meta"]["duration"])
+            raw_start = float(item.get("start_sec", 0.0))
+            raw_end = float(item.get("end_sec", raw_start + 7.0))
+            end_s = max(min(total_dur, raw_end), min(total_dur, 6.0))
+            win = max(6.0, min(9.0, end_s - max(0.0, raw_start)))
+            # Anchor end_s so payoff is never cut off; adjust start_s backward
+            start_s = max(0.0, end_s - win)
+            win = min(win, max(0.5, total_dur - start_s))
+            item["start_sec"] = round(start_s, 2)
+            item["duration"] = round(win, 2)
+
             seen_idx.add(c_idx)
             seen_rank.add(rk)
 
         if len(seen_idx) != 5 or len(seen_rank) != 5:
             return None
 
-        print("[autopilot] Gemini Vision generated clip-specific labels, ranking, and commentary.")
+        # Keep total duration <= 44.5s while preserving end_sec payoffs
+        total_win = sum(float(it["duration"]) for it in ordered)
+        if total_win > 44.5:
+            excess = total_win - 44.5
+            for it in ordered:
+                trim = min(excess, max(0.0, float(it["duration"]) - 6.0))
+                if trim > 0:
+                    it["start_sec"] = round(float(it["start_sec"]) + trim, 2)
+                    it["duration"] = round(float(it["duration"]) - trim, 2)
+                    excess -= trim
+
+        print("[autopilot] Gemini Vision directed start/end windows, labels, ranking, and commentary.")
         return parsed
     except Exception as exc:
         print(f"[autopilot] Clip-aware script fallback ({str(exc)[:90]})")
@@ -455,8 +542,8 @@ def run_usa_autopilot(
         for item in ai_script["ordered_clips"]:
             c = clips_found[int(item["clip_index"])]
             rk = int(item["rank"])
-            dur = 7.2 if rk == 1 else 6.4
-            start_s = detect_climax_start(c["local_path"], dur, float(c["meta"]["duration"]))
+            dur = float(item["duration"])
+            start_s = float(item["start_sec"])
             manifest_clips.append({
                 "rank": rk,
                 "label": str(item["label"]).strip(),
