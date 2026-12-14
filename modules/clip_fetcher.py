@@ -82,19 +82,32 @@ def fetch_clip(source: str, dest_path: Path, cache_dir: Path | None = None) -> P
             return dest_path
 
     out_template = str(dest_path.with_suffix("")) + ".%(ext)s"
-    ydl_opts = {
-        "format": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
+    ydl_opts: dict[str, Any] = {
+        "format": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b/best",
         "merge_output_format": "mp4",
         "outtmpl": out_template,
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
+        "remote_components": ["ejs:github"],
+        "js_runtimes": {"node": {}, "deno": {}},
+        "extractor_args": {"youtube": {"player_client": ["tv", "web", "android_vr"]}},
     }
     cookiefile = get_ytdlp_cookiefile()
     if cookiefile:
         ydl_opts["cookiefile"] = cookiefile
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([source])
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([source])
+    except yt_dlp.utils.DownloadError as exc:
+        if "Requested format is not available" not in str(exc):
+            raise
+        fallback_opts = dict(ydl_opts)
+        fallback_opts["format"] = "b/bv*+ba/best"
+        fallback_opts["extractor_args"] = {"youtube": {"player_client": ["web_safari", "mweb", "web"]}}
+        with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+            ydl.download([source])
 
     if not dest_path.exists():
         # Fallback if yt-dlp saved under another extension before remux
