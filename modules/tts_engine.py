@@ -96,7 +96,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 async def _synthesize_edge(text: str, voice: str, audio_out: Path) -> list[dict[str, Any]]:
-    communicate = edge_tts.Communicate(text=text, voice=voice, boundary="WordBoundary")
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+7%", boundary="WordBoundary")
     word_timings: list[dict[str, Any]] = []
 
     audio_out.parent.mkdir(parents=True, exist_ok=True)
@@ -127,9 +127,14 @@ def _synthesize_gemini(text: str, voice: str, wav_out: Path) -> float:
         raise RuntimeError("GEMINI_API_KEY is not set")
 
     client = genai.Client(api_key=api_key)
+    styled_prompt = (
+        "Speak like an energetic, natural, conversational American YouTube Shorts narrator "
+        "reacting to an unbelievable real-life clip with lively pacing and authentic excitement:\n\n"
+        f"{text}"
+    )
     response = client.models.generate_content(
         model="gemini-2.5-flash-preview-tts",
-        contents=text,
+        contents=styled_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
