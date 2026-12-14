@@ -130,7 +130,7 @@ def _enrich_ideas_with_gemini(channel_name: str, outliers: list[dict[str, Any]])
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
         titles_block = "\n".join(
             f"- {o['title']} ({o['views']:,} views, {o['outlier_ratio']}x median)"
             for o in outliers[:10]
@@ -141,12 +141,13 @@ def _enrich_ideas_with_gemini(channel_name: str, outliers: list[dict[str, Any]])
             f"title_line1, title_line2, highlight_words, inspiration. "
             f"Keep title_line1 and title_line2 short (2-3 words each, ALL CAPS).\n\n{titles_block}"
         )
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config={"response_mime_type": "application/json"},
+        interaction = client.interactions.create(
+            model="gemini-3.5-flash-lite",
+            input=prompt,
+            response_format={"type": "text", "mime_type": "application/json"},
+            store=False,
         )
-        parsed = json.loads(resp.text)
+        parsed = json.loads(interaction.output_text)
         if isinstance(parsed, list) and parsed:
             return parsed[:8]
     except Exception:
