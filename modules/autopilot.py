@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -80,7 +81,7 @@ def _synthesize_topics_from_outliers(
         try:
             from google import genai
 
-            client = genai.Client(api_key=api_key)
+            client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
             summary_lines = "\n".join(
                 f"- [{o['channel']}] {o['title']} ({o['views']:,} views, {o['outlier_ratio']}x median)"
                 for o in outliers[:15]
@@ -102,12 +103,13 @@ def _synthesize_topics_from_outliers(
                 f"- yt_title (high-CTR English title under 75 chars with #shorts)\n"
                 f"- yt_tags (array of 6 lowercase tags without #)"
             )
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config={"response_mime_type": "application/json"},
+            interaction = client.interactions.create(
+                model="gemini-3.5-flash-lite",
+                input=prompt,
+                response_format={"type": "text", "mime_type": "application/json"},
+                store=False,
             )
-            parsed = json.loads(resp.text)
+            parsed = json.loads(interaction.output_text)
             valid: list[dict[str, Any]] = []
             if isinstance(parsed, list):
                 for item in parsed:
@@ -349,10 +351,9 @@ def _generate_clip_aware_script(
 
     try:
         from google import genai
-        from google.genai import types
 
         frame_dir = config.WORK_DIR / "script_frames"
-        contents: list[Any] = []
+        input_blocks: list[dict[str, Any]] = []
         clip_lines: list[str] = []
 
         for idx, c in enumerate(clips):
@@ -360,8 +361,12 @@ def _generate_clip_aware_script(
             jpg_bytes = _extract_climax_frame(c["local_path"], snap_t, frame_dir / f"{c['id']}.jpg")
             clip_lines.append(f"Clip {idx}: title='{c['title']}', views={c['views']:,}")
             if jpg_bytes:
-                contents.append(f"Clip {idx} climax frame:")
-                contents.append(types.Part.from_bytes(data=jpg_bytes, mime_type="image/jpeg"))
+                input_blocks.append({"type": "text", "text": f"Clip {idx} climax frame:"})
+                input_blocks.append({
+                    "type": "image",
+                    "data": base64.b64encode(jpg_bytes).decode("ascii"),
+                    "mime_type": "image/jpeg",
+                })
 
         prompt = (
             f"You are writing the script for a viral US YouTube Ranking Short titled "
@@ -377,15 +382,16 @@ def _generate_clip_aware_script(
             f"referencing its rank like 'At number three...' or 'Taking number one...')\n"
             f"2) 'yt_title': high-CTR English title under 75 chars ending with #shorts."
         )
-        contents.insert(0, prompt)
+        input_blocks.insert(0, {"type": "text", "text": prompt})
 
-        client = genai.Client(api_key=api_key)
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=contents,
-            config={"response_mime_type": "application/json"},
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+        interaction = client.interactions.create(
+            model="gemini-3.5-flash-lite",
+            input=input_blocks,
+            response_format={"type": "text", "mime_type": "application/json"},
+            store=False,
         )
-        parsed = json.loads(resp.text)
+        parsed = json.loads(interaction.output_text)
         if not isinstance(parsed, dict):
             return None
 
