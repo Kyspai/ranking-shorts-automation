@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import config
+from modules.autopilot import run_usa_autopilot
 from modules.competitor_analyzer import analyze_channel
 from modules.video_builder import build_ranking_video
 
@@ -217,6 +218,24 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_autopilot(args: argparse.Namespace) -> int:
+    res = run_usa_autopilot(
+        topic_slug=args.topic or None,
+        mode=args.mode,
+        order=args.order,
+        tts_engine=args.tts,
+        publish=args.publish,
+        privacy=args.privacy,
+        update_state=not args.no_state,
+    )
+    _print_render_summary(res["render"])
+    print(f"  Manifest: {res['manifest_path']}")
+    print(f"  Metadata: {res['meta_path']}")
+    if res.get("upload"):
+        print(f"  YouTube:  {res['upload']['url']} ({res['upload']['privacy']})")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ranking-shorts",
@@ -248,6 +267,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo.add_argument("--order", choices=["shuffle", "descending"], default="shuffle")
     p_demo.add_argument("--tts", choices=["auto", "edge", "gemini"], default="auto")
     p_demo.set_defaults(func=_cmd_demo)
+
+    p_auto = sub.add_parser("autopilot", help="Run US-targeted autonomous Shorts discovery, render, and optional upload")
+    p_auto.add_argument("--topic", default="", help="Topic slug from data/usa_topics.json (blank = next unused)")
+    p_auto.add_argument("--mode", choices=["pure", "voiceover"], default="voiceover")
+    p_auto.add_argument("--order", choices=["shuffle", "descending"], default="shuffle")
+    p_auto.add_argument("--tts", choices=["auto", "edge", "gemini"], default="auto")
+    p_auto.add_argument("--publish", action="store_true", help="Upload rendered Short to YouTube")
+    p_auto.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
+    p_auto.add_argument("--no-state", action="store_true", help="Do not mutate state/autopilot_state.json")
+    p_auto.set_defaults(func=_cmd_autopilot)
 
     return parser
 
