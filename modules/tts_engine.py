@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import edge_tts
+import requests
 
 import config
 
@@ -118,45 +119,68 @@ async def _synthesize_edge(text: str, voice: str, audio_out: Path) -> list[dict[
     return word_timings
 
 
-def _synthesize_gemini(text: str, voice: str, wav_out: Path) -> float:
-    """Synthesize speech using Google Gemini 3.8 Flash TTS via Interactions API."""
-    from google import genai
+def _extract_audio_b64(data: dict[str, Any]) -> str:
+    for step in reversed(data.get("steps") or []):
+        if step.get("type") == "model_output":
+            for item in reversed(step.get("content") or []):
+                if item.get("type") == "audio" and item.get("data"):
+                    return str(item["data"])
+    raise RuntimeError("No audio payload found in Gemini TTS response.")
 
-    api_key = os.environ.get("GEMINI_API_KEY")
+
+def _synthesize_gemini(text: str, voice: str, wav_out: Path) -> float:
+    """Synthesize speech using Gemini 3.8 Flash TTS -> Flash-Lite TTS via REST with fast 429 failover."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set")
 
-    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-    interaction = client.interactions.create(
-        model="gemini-3.8-flash-tts",
-        input=[{
-            "type": "user_input",
-            "content": [{
-                "type": "text",
-                "text": text,
-                "annotations": [{
-                    "type": "speech_metadata",
-                    "style": "energetic, natural, conversational American YouTube Shorts narrator with lively pacing and authentic excitement",
+    endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    last_err = ""
+
+    for model_name in ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"):
+        payload = {
+            "model": model_name,
+            "input": [{
+                "type": "user_input",
+                "content": [{
+                    "type": "text",
+                    "text": text,
+                    "annotations": [{
+                        "type": "speech_metadata",
+                        "style": "energetic, natural, conversational American YouTube Shorts narrator with lively pacing and authentic excitement",
+                    }],
                 }],
             }],
-        }],
-        response_format={"type": "audio"},
-        generation_config={
-            "speech_config": [{"voice": voice}],
-        },
-        store=False,
-    )
-    audio_bytes = base64.b64decode(interaction.output_audio.data)
-    wav_out.parent.mkdir(parents=True, exist_ok=True)
-    if audio_bytes[:4] == b"RIFF":
-        wav_out.write_bytes(audio_bytes)
-    else:
-        with wave.open(str(wav_out), "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(24000)
-            wf.writeframes(audio_bytes)
-    return _probe_audio_duration(wav_out)
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": voice}]},
+            "store": False,
+        }
+        try:
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=30)
+            if resp.status_code == 429:
+                last_err = f"{model_name} 429 quota"
+                print(f"[tts] {model_name} hit 429 quota, trying next model...")
+                continue
+            if resp.status_code != 200:
+                last_err = f"{model_name} HTTP {resp.status_code}: {resp.text[:200]}"
+                continue
+            b64_audio = _extract_audio_b64(resp.json())
+            audio_bytes = base64.b64decode(b64_audio)
+            wav_out.parent.mkdir(parents=True, exist_ok=True)
+            if audio_bytes[:4] == b"RIFF":
+                wav_out.write_bytes(audio_bytes)
+            else:
+                with wave.open(str(wav_out), "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(24000)
+                    wf.writeframes(audio_bytes)
+            return _probe_audio_duration(wav_out)
+        except Exception as exc:
+            last_err = f"{model_name}: {str(exc)[:150]}"
+
+    raise RuntimeError(last_err or "All Gemini TTS models failed.")
 
 
 def _even_word_timings(text: str, duration: float) -> list[dict[str, Any]]:
@@ -177,6 +201,7 @@ def generate_voiceover_and_ass(
     ass_out: Path,
     engine: str = "auto",
     voice: str | None = None,
+    allow_fallback: bool = True,
 ) -> tuple[Path, Path, float]:
     """Generate TTS audio + word-synced ASS karaoke subtitles using a single voice."""
     chosen_engine = config.get_default_tts_engine() if engine == "auto" else engine
@@ -193,6 +218,8 @@ def generate_voiceover_and_ass(
             _write_karaoke_ass(timings, ass_out, duration)
             return wav_path, ass_out, duration
         except Exception as exc:
+            if not allow_fallback:
+                raise
             print(f"[tts] Gemini TTS fallback to edge-tts ({str(exc)[:100]})")
             chosen_engine = "edge"
             voice = config.EDGE_DEFAULT_VOICE
