@@ -32,6 +32,8 @@ def resolve_playback_order(
     if mode == "shuffle":
         non_top = [r for r in unique_sorted if r != 1]
         random.shuffle(non_top)
+        if len(non_top) >= 3 and non_top == list(reversed(non_top)):
+            non_top[0], non_top[1] = non_top[1], non_top[0]
         if 1 in unique_sorted:
             non_top.append(1)
         return non_top
