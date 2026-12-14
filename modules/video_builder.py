@@ -11,7 +11,7 @@ from typing import Any
 import config
 from modules.clip_fetcher import detect_climax_start, fetch_clip, probe_video
 from modules.overlay_renderer import render_step_overlay
-from modules.tts_engine import generate_voiceover_and_ass
+from modules.tts_engine import generate_voiceover_and_ass, synthesize_batch_gemini
 
 
 def resolve_playback_order(
@@ -260,15 +260,18 @@ def build_ranking_video(
         ]
         if items_needing_tts:
             try:
-                for step_idx, rank, text in items_needing_tts:
-                    voice_tracks[rank] = generate_voiceover_and_ass(
-                        text=text,
-                        audio_out=work_dir / f"tts_{step_idx:02d}_rank_{rank}.mp3",
-                        ass_out=work_dir / f"sub_{step_idx:02d}_rank_{rank}.ass",
-                        engine=chosen_engine,
-                        voice=locked_voice,
-                        allow_fallback=False,
-                    )
+                if chosen_engine == "gemini" and len(items_needing_tts) > 1:
+                    voice_tracks = synthesize_batch_gemini(items_needing_tts, locked_voice, work_dir)
+                else:
+                    for step_idx, rank, text in items_needing_tts:
+                        voice_tracks[rank] = generate_voiceover_and_ass(
+                            text=text,
+                            audio_out=work_dir / f"tts_{step_idx:02d}_rank_{rank}.mp3",
+                            ass_out=work_dir / f"sub_{step_idx:02d}_rank_{rank}.ass",
+                            engine=chosen_engine,
+                            voice=locked_voice,
+                            allow_fallback=False,
+                        )
             except Exception as exc:
                 if chosen_engine == "edge":
                     raise
