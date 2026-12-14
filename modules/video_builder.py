@@ -250,6 +250,41 @@ def build_ranking_video(
     revealed_map: dict[int, str] = {}
     segment_paths: list[Path] = []
 
+    # Pre-synthesize all voiceovers before rendering so the entire video uses ONE consistent voice
+    voice_tracks: dict[int, tuple[Path, Path, float]] = {}
+    if mode == "voiceover":
+        items_needing_tts = [
+            (step_idx, rank, str(clip_by_rank[rank].get("commentary", "")).strip())
+            for step_idx, rank in enumerate(play_order, start=1)
+            if str(clip_by_rank[rank].get("commentary", "")).strip()
+        ]
+        if items_needing_tts:
+            try:
+                for step_idx, rank, text in items_needing_tts:
+                    voice_tracks[rank] = generate_voiceover_and_ass(
+                        text=text,
+                        audio_out=work_dir / f"tts_{step_idx:02d}_rank_{rank}.mp3",
+                        ass_out=work_dir / f"sub_{step_idx:02d}_rank_{rank}.ass",
+                        engine=chosen_engine,
+                        voice=locked_voice,
+                        allow_fallback=False,
+                    )
+            except Exception as exc:
+                if chosen_engine == "edge":
+                    raise
+                print(f"[tts] Switching entire video to single Edge voice ({config.EDGE_DEFAULT_VOICE}): {str(exc)[:100]}")
+                locked_voice = config.EDGE_DEFAULT_VOICE
+                voice_tracks.clear()
+                for step_idx, rank, text in items_needing_tts:
+                    voice_tracks[rank] = generate_voiceover_and_ass(
+                        text=text,
+                        audio_out=work_dir / f"tts_{step_idx:02d}_rank_{rank}.mp3",
+                        ass_out=work_dir / f"sub_{step_idx:02d}_rank_{rank}.ass",
+                        engine="edge",
+                        voice=locked_voice,
+                        allow_fallback=False,
+                    )
+
     for step_idx, rank in enumerate(play_order, start=1):
         clip = clip_by_rank[rank]
         revealed_map[rank] = str(clip["label"])
@@ -282,14 +317,8 @@ def build_ranking_video(
 
         tts_audio: Path | None = None
         ass_path: Path | None = None
-        if mode == "voiceover" and str(clip.get("commentary", "")).strip():
-            tts_audio, ass_path, tts_dur = generate_voiceover_and_ass(
-                text=str(clip["commentary"]),
-                audio_out=work_dir / f"tts_{step_idx:02d}_rank_{rank}.mp3",
-                ass_out=work_dir / f"sub_{step_idx:02d}_rank_{rank}.ass",
-                engine=chosen_engine,
-                voice=locked_voice,
-            )
+        if mode == "voiceover" and rank in voice_tracks:
+            tts_audio, ass_path, tts_dur = voice_tracks[rank]
             clip_dur = max(clip_dur, tts_dur + 0.35)
             # Cap by available source video only if source is shorter; loop/clamp if needed
             if meta["duration"] > 0 and start_sec + clip_dur > meta["duration"]:
