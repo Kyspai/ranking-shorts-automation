@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import config
-from modules.autopilot import run_usa_autopilot
+from modules.autopilot import refresh_viral_topics, run_usa_autopilot
 from modules.competitor_analyzer import analyze_channel
 from modules.video_builder import build_ranking_video
 
@@ -236,6 +236,14 @@ def _cmd_autopilot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_refresh_topics(args: argparse.Namespace) -> int:
+    added = refresh_viral_topics(count=args.count, dry_run=args.dry_run)
+    print(f"\nGenerated {len(added)} viral US topics (dry_run={args.dry_run}):")
+    for idx, t in enumerate(added, start=1):
+        print(f"  {idx}. [{t['slug']}] {t['title_line1']} / {t['title_line2']} -> {t['search_queries'][0]}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ranking-shorts",
@@ -277,6 +285,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_auto.add_argument("--privacy", choices=["public", "unlisted", "private"], default="public")
     p_auto.add_argument("--no-state", action="store_true", help="Do not mutate state/autopilot_state.json")
     p_auto.set_defaults(func=_cmd_autopilot)
+
+    p_ref = sub.add_parser("refresh-topics", help="Scan competitor outliers and generate new viral US topics")
+    p_ref.add_argument("--count", type=int, default=5, help="Number of new topics to generate (default: 5)")
+    p_ref.add_argument("--dry-run", action="store_true", help="Preview generated topics without saving data/usa_topics.json")
+    p_ref.set_defaults(func=_cmd_refresh_topics)
 
     return parser
 
