@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import config
-from modules.clip_fetcher import fetch_clip, probe_video
+from modules.clip_fetcher import detect_climax_start, fetch_clip, probe_video
 from modules.overlay_renderer import render_step_overlay
 from modules.tts_engine import generate_voiceover_and_ass
 
@@ -256,8 +256,12 @@ def build_ranking_video(
         fetched_path = fetch_clip(str(clip["source"]), raw_clip_path, cache_dir=config.CACHE_DIR)
         meta = probe_video(fetched_path)
 
-        start_sec = float(clip.get("start", 0.0))
         requested_dur = float(clip.get("duration", 5.0))
+        raw_start = clip.get("start", 0.0)
+        if isinstance(raw_start, str) and raw_start.strip().lower() == "auto":
+            start_sec = detect_climax_start(fetched_path, requested_dur, float(meta["duration"]))
+        else:
+            start_sec = float(raw_start)
         avail_dur = max(0.5, float(meta["duration"]) - start_sec)
         clip_dur = min(requested_dur, avail_dur) if meta["duration"] > 0 else requested_dur
 
