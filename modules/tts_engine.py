@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import subprocess
@@ -118,40 +119,43 @@ async def _synthesize_edge(text: str, voice: str, audio_out: Path) -> list[dict[
 
 
 def _synthesize_gemini(text: str, voice: str, wav_out: Path) -> float:
-    """Synthesize speech using Google Gemini TTS (returns duration in seconds)."""
+    """Synthesize speech using Google Gemini 3.8 Flash TTS via Interactions API."""
     from google import genai
-    from google.genai import types
 
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set")
 
-    client = genai.Client(api_key=api_key)
-    styled_prompt = (
-        "Speak like an energetic, natural, conversational American YouTube Shorts narrator "
-        "reacting to an unbelievable real-life clip with lively pacing and authentic excitement:\n\n"
-        f"{text}"
+    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    interaction = client.interactions.create(
+        model="gemini-3.8-flash-tts",
+        input=[{
+            "type": "user_input",
+            "content": [{
+                "type": "text",
+                "text": text,
+                "annotations": [{
+                    "type": "speech_metadata",
+                    "style": "energetic, natural, conversational American YouTube Shorts narrator with lively pacing and authentic excitement",
+                }],
+            }],
+        }],
+        response_format={"type": "audio"},
+        generation_config={
+            "speech_config": [{"voice": voice}],
+        },
+        store=False,
     )
-    response = client.models.generate_content(
-        model="gemini-2.5-flash-preview-tts",
-        contents=styled_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["AUDIO"],
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)
-                )
-            ),
-        ),
-    )
-    part = response.candidates[0].content.parts[0]
-    pcm_bytes = part.inline_data.data
+    audio_bytes = base64.b64decode(interaction.output_audio.data)
     wav_out.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(wav_out), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(24000)
-        wf.writeframes(pcm_bytes)
+    if audio_bytes[:4] == b"RIFF":
+        wav_out.write_bytes(audio_bytes)
+    else:
+        with wave.open(str(wav_out), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(audio_bytes)
     return _probe_audio_duration(wav_out)
 
 
@@ -188,8 +192,8 @@ def generate_voiceover_and_ass(
             timings = _even_word_timings(clean_text, duration)
             _write_karaoke_ass(timings, ass_out, duration)
             return wav_path, ass_out, duration
-        except Exception:
-            # Clean fallback to edge-tts
+        except Exception as exc:
+            print(f"[tts] Gemini TTS fallback to edge-tts ({str(exc)[:100]})")
             chosen_engine = "edge"
             voice = config.EDGE_DEFAULT_VOICE
 
