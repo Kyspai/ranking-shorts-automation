@@ -4,6 +4,24 @@ from pathlib import Path
 import os
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _load_dotenv(env_path: Path) -> None:
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and v:
+            os.environ.setdefault(k, v)
+
+
+_load_dotenv(BASE_DIR / ".env")
+
 REPORTS_DIR = BASE_DIR / "reports"
 PROJECTS_DIR = BASE_DIR / "projects"
 OUTPUT_DIR = BASE_DIR / "output"
@@ -77,7 +95,7 @@ RANK_COLORS = {
 DEFAULT_RANK_COLOR = "#FFFFFF"
 
 # TTS configuration (single consistent voice per video)
-EDGE_DEFAULT_VOICE = "en-US-GuyNeural"
+EDGE_DEFAULT_VOICE = "en-US-BrianMultilingualNeural"
 GEMINI_DEFAULT_VOICE = "Sadaltager"
 
 
