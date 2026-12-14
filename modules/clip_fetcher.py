@@ -113,3 +113,47 @@ def probe_video(path: Path) -> dict[str, Any]:
         "has_audio": audio_stream is not None,
         "audio_codec": audio_stream.get("codec_name", "") if audio_stream else "",
     }
+
+
+def detect_climax_start(path: Path, target_duration: float, total_duration: float) -> float:
+    """Estimate the best clip start time so the loudest climax moment lands ~65% into the window."""
+    if total_duration <= 0 or total_duration <= target_duration:
+        return 0.0
+
+    max_start = max(0.0, total_duration - target_duration)
+    fallback = round(max_start * 0.5, 2)
+
+    try:
+        import numpy as np
+
+        sample_rate = 4000
+        cmd = [
+            "ffmpeg",
+            "-v",
+            "quiet",
+            "-i",
+            str(path),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            str(sample_rate),
+            "-f",
+            "s16le",
+            "-",
+        ]
+        res = subprocess.run(cmd, capture_output=True, check=True)
+        samples = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32)
+        num_secs = len(samples) // sample_rate
+        if num_secs < 3:
+            return fallback
+
+        blocks = samples[: num_secs * sample_rate].reshape(num_secs, sample_rate)
+        rms = np.sqrt(np.mean(blocks ** 2, axis=1))
+
+        min_idx = min(int(max(1, total_duration * 0.2)), num_secs - 1)
+        peak_sec = int(min_idx + np.argmax(rms[min_idx:])) + 0.5
+        start = max(0.0, min(peak_sec - target_duration * 0.65, max_start))
+        return round(float(start), 2)
+    except Exception:
+        return fallback
