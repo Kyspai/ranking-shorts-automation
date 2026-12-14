@@ -1,8 +1,11 @@
-"""Autonomous US-targeted Ranking Shorts pipeline (discover -> build -> metadata -> upload)."""
+"""Autonomous US-targeted Ranking Shorts pipeline with viral outlier radar & clip-aware scripting."""
 
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -10,11 +13,13 @@ from typing import Any
 import yt_dlp
 
 import config
-from modules.clip_fetcher import fetch_clip, probe_video
+from modules.clip_fetcher import detect_climax_start, fetch_clip, probe_video
+from modules.competitor_analyzer import analyze_channel
 from modules.video_builder import build_ranking_video
 from modules.youtube_uploader import has_youtube_credentials, upload_short
 
 TOPICS_PATH = config.BASE_DIR / "data" / "usa_topics.json"
+COMPETITORS_PATH = config.BASE_DIR / "data" / "competitor_channels.json"
 STATE_PATH = config.BASE_DIR / "state" / "autopilot_state.json"
 
 BANNED_TITLE_TERMS = (
@@ -37,6 +42,17 @@ def _load_topics() -> list[dict[str, Any]]:
     return json.loads(TOPICS_PATH.read_text(encoding="utf-8"))
 
 
+def _save_topics(topics: list[dict[str, Any]]) -> None:
+    TOPICS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    TOPICS_PATH.write_text(json.dumps(topics, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _load_competitors() -> list[str]:
+    if not COMPETITORS_PATH.exists():
+        return ["@DailyDoseOfInternet", "@FailArmy", "@PeopleAreAwesome"]
+    return json.loads(COMPETITORS_PATH.read_text(encoding="utf-8"))
+
+
 def _load_state() -> dict[str, Any]:
     if not STATE_PATH.exists():
         return {"used_topics": [], "used_video_ids": [], "published": []}
@@ -48,7 +64,153 @@ def _save_state(state: dict[str, Any]) -> None:
     STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def _select_topic(topics: list[dict[str, Any]], state: dict[str, Any], requested_slug: str | None) -> dict[str, Any]:
+def _slugify(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    return s[:40] or "viral_topic"
+
+
+def _synthesize_topics_from_outliers(
+    outliers: list[dict[str, Any]],
+    existing_slugs: set[str],
+    count: int,
+) -> list[dict[str, Any]]:
+    """Generate fresh US ranking topic specs from competitor outliers (Gemini or template fallback)."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key and outliers:
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=api_key)
+            summary_lines = "\n".join(
+                f"- [{o['channel']}] {o['title']} ({o['views']:,} views, {o['outlier_ratio']}x median)"
+                for o in outliers[:15]
+            )
+            prompt = (
+                f"You are a viral US YouTube Shorts producer. Based on these high-performing outlier Shorts:\n"
+                f"{summary_lines}\n\n"
+                f"Create {count} brand-new, advertiser-friendly US ranking Short topics (real-life saves, reflexes, "
+                f"animal intelligence, unbelievable luck, or trick shots — NO gaming/violence). "
+                f"Avoid slugs already used: {sorted(existing_slugs)}.\n"
+                f"Return a JSON array of objects, each with exact keys:\n"
+                f"- slug (snake_case)\n"
+                f"- title_line1 (2 words ALL CAPS, e.g. 'RANKING CRAZIEST')\n"
+                f"- title_line2 (2-3 words ALL CAPS, e.g. 'BEACH RESCUES')\n"
+                f"- highlight_words (exact match of title_line2)\n"
+                f"- search_queries (array of 2 YouTube #shorts search queries)\n"
+                f"- labels (array of 5 crisp 2-word fallback labels)\n"
+                f"- commentaries (array of 5 short US English fallback sentences for ranks 5..1)\n"
+                f"- yt_title (high-CTR English title under 75 chars with #shorts)\n"
+                f"- yt_tags (array of 6 lowercase tags without #)"
+            )
+            resp = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            parsed = json.loads(resp.text)
+            valid: list[dict[str, Any]] = []
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if not isinstance(item, dict):
+                        continue
+                    slug = _slugify(str(item.get("slug") or item.get("title_line2") or ""))
+                    if not slug or slug in existing_slugs:
+                        continue
+                    if not (
+                        isinstance(item.get("search_queries"), list)
+                        and len(item["search_queries"]) >= 1
+                        and isinstance(item.get("labels"), list)
+                        and len(item["labels"]) == 5
+                        and isinstance(item.get("commentaries"), list)
+                        and len(item["commentaries"]) == 5
+                    ):
+                        continue
+                    item["slug"] = slug
+                    existing_slugs.add(slug)
+                    valid.append(item)
+            if valid:
+                return valid[:count]
+        except Exception as exc:
+            print(f"[radar] Gemini topic synthesis fallback ({str(exc)[:80]})")
+
+    # Deterministic outlier-driven template fallback (works without GEMINI_API_KEY)
+    generated: list[dict[str, Any]] = []
+    for idx, o in enumerate(outliers):
+        if len(generated) >= count:
+            break
+        raw_title = re.sub(r"#\w+", "", str(o.get("title") or "")).strip()
+        words = [w for w in re.findall(r"[A-Za-z]+", raw_title) if len(w) > 2]
+        if len(words) < 2:
+            continue
+        core = " ".join(words[:2]).upper()
+        slug = _slugify(f"viral_{core}_{idx}")
+        if slug in existing_slugs:
+            continue
+        existing_slugs.add(slug)
+        query_base = " ".join(words[:4]).lower()
+        generated.append({
+            "slug": slug,
+            "title_line1": "RANKING UNREAL",
+            "title_line2": core,
+            "highlight_words": core,
+            "search_queries": [
+                f"{query_base} caught on camera #shorts",
+                f"unbelievable {query_base} #shorts",
+            ],
+            "labels": ["Wild Start", "Close Call", "Quick Move", "Shocking Twist", "Pure Legend"],
+            "commentaries": [
+                f"Starting at number five, watch how fast this {core.lower()} moment unfolds.",
+                "At number four, split second timing turns chaos into pure amazement.",
+                "Number three proves you always have to keep your eyes open.",
+                "Coming in at number two, nobody expected it to end like this.",
+                f"And taking number one, the craziest {core.lower()} clip caught on camera.",
+            ],
+            "yt_title": f"Ranking Unreal {core.title()} Caught On Camera 🤯 #shorts",
+            "yt_tags": ["shorts", "caughtoncamera", "unbelievable", "ranking", "viral", "usa"],
+        })
+    return generated
+
+
+def refresh_viral_topics(count: int = 5, dry_run: bool = False) -> list[dict[str, Any]]:
+    """Scan competitor channels for high-outlier Shorts and append new viral topics."""
+    competitors = _load_competitors()
+    existing = _load_topics()
+    existing_slugs = {t["slug"] for t in existing}
+
+    all_outliers: list[dict[str, Any]] = []
+    for ch in competitors:
+        try:
+            print(f"[radar] Scanning competitor {ch}...")
+            report = analyze_channel(ch, limit=12)
+            picks = [v for v in report.get("outliers", []) if v.get("outlier_ratio", 0) >= 1.5]
+            if not picks:
+                picks = report.get("top_videos", [])[:3]
+            for v in picks[:4]:
+                all_outliers.append({
+                    "channel": ch,
+                    "title": v.get("title", ""),
+                    "views": int(v.get("views") or 0),
+                    "outlier_ratio": float(v.get("outlier_ratio") or 1.0),
+                })
+        except Exception as exc:
+            print(f"[radar] Competitor {ch} skipped: {str(exc)[:80]}")
+
+    all_outliers.sort(key=lambda x: (x["outlier_ratio"], x["views"]), reverse=True)
+    print(f"[radar] Collected {len(all_outliers)} competitor outlier signals.")
+
+    new_topics = _synthesize_topics_from_outliers(all_outliers, existing_slugs, count=count)
+    if new_topics and not dry_run:
+        existing.extend(new_topics)
+        _save_topics(existing)
+        print(f"[radar] Appended {len(new_topics)} new viral topics to {TOPICS_PATH}.")
+    return new_topics
+
+
+def _select_topic(
+    topics: list[dict[str, Any]],
+    state: dict[str, Any],
+    requested_slug: str | None,
+) -> dict[str, Any]:
     if requested_slug:
         for t in topics:
             if t["slug"] == requested_slug:
@@ -56,11 +218,19 @@ def _select_topic(topics: list[dict[str, Any]], state: dict[str, Any], requested
         raise ValueError(f"Unknown US topic slug '{requested_slug}'. Available: {[t['slug'] for t in topics]}")
 
     used = set(state.get("used_topics") or [])
-    for t in topics:
-        if t["slug"] not in used:
-            return t
+    unused = [t for t in topics if t["slug"] not in used]
 
-    # Cycle cleanly when all topics have been used once
+    # Auto-refill topic bank from competitor outliers when queue gets low
+    if len(unused) < 3:
+        print(f"[autopilot] Unused topic queue low ({len(unused)} left); running Competitor Outlier Radar...")
+        added = refresh_viral_topics(count=5, dry_run=False)
+        if added:
+            topics = _load_topics()
+            unused = [t for t in topics if t["slug"] not in used]
+
+    if unused:
+        return unused[0]
+
     state["used_topics"] = []
     return topics[0]
 
@@ -70,28 +240,21 @@ def _discover_real_clips(
     used_ids: set[str],
     needed: int = 5,
 ) -> list[dict[str, Any]]:
-    """Search YouTube and download/probe until `needed` valid real-life clips are verified."""
-    verified: list[dict[str, Any]] = []
+    """Search YouTube, sort candidates by view_count descending, and verify top clips."""
+    candidates: list[dict[str, Any]] = []
     seen_ids = set(used_ids)
-    temp_dir = config.WORK_DIR / "autopilot_candidates"
-    temp_dir.mkdir(parents=True, exist_ok=True)
-
     ydl = yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True})
 
     for q in queries:
-        if len(verified) >= needed:
-            break
         print(f"[autopilot] Searching: {q}")
-        res = ydl.extract_info(f"ytsearch18:{q}", download=False)
-        entries = res.get("entries") or []
-        for entry in entries:
-            if len(verified) >= needed:
-                break
+        res = ydl.extract_info(f"ytsearch25:{q}", download=False)
+        for entry in res.get("entries") or []:
             if not entry:
                 continue
             vid_id = entry.get("id") or ""
             title = (entry.get("title") or "").strip()
             dur = float(entry.get("duration") or 0.0)
+            views = int(entry.get("view_count") or 0)
             url = entry.get("url") or (f"https://www.youtube.com/watch?v={vid_id}" if vid_id else "")
 
             if not vid_id or vid_id in seen_ids:
@@ -104,28 +267,154 @@ def _discover_real_clips(
             if dur and (dur < 6.0 or dur > 90.0):
                 continue
 
-            try:
-                dest = temp_dir / f"{vid_id}.mp4"
-                fetched = fetch_clip(url, dest, cache_dir=config.CACHE_DIR)
-                meta = probe_video(fetched)
-                if meta["width"] < 480 or meta["height"] < 360 or meta["duration"] < 6.0:
-                    continue
-                verified.append({
-                    "id": vid_id,
-                    "url": url,
-                    "title": title,
-                    "meta": meta,
-                })
-                print(
-                    f"[autopilot] Verified ({len(verified)}/{needed}): {vid_id} "
-                    f"[{meta['width']}x{meta['height']}, {meta['duration']:.1f}s] {title[:55]}"
-                )
-            except Exception as exc:
-                print(f"[autopilot] Skipping {vid_id}: {str(exc)[:80]}")
+            candidates.append({
+                "id": vid_id,
+                "url": url,
+                "title": title,
+                "views": views,
+            })
+
+    # Prioritize highest-view viral clips first (stable sort keeps search relevance on ties)
+    candidates.sort(key=lambda x: x["views"], reverse=True)
+    print(f"[autopilot] Ranked {len(candidates)} candidate clips by view_count (top={candidates[0]['views']:,} views)" if candidates else "[autopilot] No candidates found")
+
+    verified: list[dict[str, Any]] = []
+    temp_dir = config.WORK_DIR / "autopilot_candidates"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+
+    for cand in candidates:
+        if len(verified) >= needed:
+            break
+        vid_id = cand["id"]
+        try:
+            dest = temp_dir / f"{vid_id}.mp4"
+            fetched = fetch_clip(cand["url"], dest, cache_dir=config.CACHE_DIR)
+            meta = probe_video(fetched)
+            if meta["width"] < 480 or meta["height"] < 360 or meta["duration"] < 6.0:
+                continue
+            verified.append({
+                "id": vid_id,
+                "url": cand["url"],
+                "title": cand["title"],
+                "views": cand["views"],
+                "local_path": fetched,
+                "meta": meta,
+            })
+            print(
+                f"[autopilot] Verified ({len(verified)}/{needed}): {vid_id} "
+                f"[{meta['width']}x{meta['height']}, {meta['duration']:.1f}s, {cand['views']:,} views] "
+                f"{cand['title'][:50]}"
+            )
+        except Exception as exc:
+            print(f"[autopilot] Skipping {vid_id}: {str(exc)[:80]}")
 
     if len(verified) < needed:
         raise RuntimeError(f"Only found {len(verified)}/{needed} valid clips for queries: {queries}")
     return verified
+
+
+def _extract_climax_frame(video_path: Path, timestamp_sec: float, out_jpg: Path) -> bytes | None:
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                f"{max(0.0, timestamp_sec):.2f}",
+                "-i",
+                str(video_path),
+                "-vframes",
+                "1",
+                "-vf",
+                "scale=640:-2",
+                str(out_jpg),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return out_jpg.read_bytes() if out_jpg.exists() else None
+    except Exception:
+        return None
+
+
+def _generate_clip_aware_script(
+    topic: dict[str, Any],
+    clips: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Use Gemini Vision on each clip's climax frame to write bespoke labels, commentaries, and ranking."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        frame_dir = config.WORK_DIR / "script_frames"
+        contents: list[Any] = []
+        clip_lines: list[str] = []
+
+        for idx, c in enumerate(clips):
+            snap_t = float(c["start_sec"]) + float(c["target_dur"]) * 0.60
+            jpg_bytes = _extract_climax_frame(c["local_path"], snap_t, frame_dir / f"{c['id']}.jpg")
+            clip_lines.append(f"Clip {idx}: title='{c['title']}', views={c['views']:,}")
+            if jpg_bytes:
+                contents.append(f"Clip {idx} climax frame:")
+                contents.append(types.Part.from_bytes(data=jpg_bytes, mime_type="image/jpeg"))
+
+        prompt = (
+            f"You are writing the script for a viral US YouTube Ranking Short titled "
+            f"'{topic['title_line1']} {topic['title_line2']}'.\n"
+            f"Here are the 5 verified clips:\n" + "\n".join(clip_lines) + "\n\n"
+            f"Inspect each clip's frame and title carefully. Return a JSON object with:\n"
+            f"1) 'ordered_clips': array of exactly 5 objects covering clip_index 0..4, ranked 5 down to 1 "
+            f"(rank 1 MUST be the most shocking/impressive clip):\n"
+            f"   - clip_index (int 0..4)\n"
+            f"   - rank (int 1..5, unique)\n"
+            f"   - label (2 crisp words describing what actually happens in THAT clip)\n"
+            f"   - commentary (10-15 words punchy US English narration specifically describing THAT clip, "
+            f"referencing its rank like 'At number three...' or 'Taking number one...')\n"
+            f"2) 'yt_title': high-CTR English title under 75 chars ending with #shorts."
+        )
+        contents.insert(0, prompt)
+
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=contents,
+            config={"response_mime_type": "application/json"},
+        )
+        parsed = json.loads(resp.text)
+        if not isinstance(parsed, dict):
+            return None
+
+        ordered = parsed.get("ordered_clips")
+        if not isinstance(ordered, list) or len(ordered) != 5:
+            return None
+
+        seen_idx: set[int] = set()
+        seen_rank: set[int] = set()
+        for item in ordered:
+            if not isinstance(item, dict):
+                return None
+            c_idx = int(item.get("clip_index", -1))
+            rk = int(item.get("rank", -1))
+            lbl = str(item.get("label") or "").strip()
+            comm = str(item.get("commentary") or "").strip()
+            if c_idx not in range(5) or rk not in range(1, 6) or not lbl or not comm:
+                return None
+            seen_idx.add(c_idx)
+            seen_rank.add(rk)
+
+        if len(seen_idx) != 5 or len(seen_rank) != 5:
+            return None
+
+        print("[autopilot] Gemini Vision generated clip-specific labels, ranking, and commentary.")
+        return parsed
+    except Exception as exc:
+        print(f"[autopilot] Clip-aware script fallback ({str(exc)[:90]})")
+        return None
 
 
 def run_usa_autopilot(
@@ -147,21 +436,47 @@ def run_usa_autopilot(
     used_ids = set(state.get("used_video_ids") or [])
     clips_found = _discover_real_clips(topic["search_queries"], used_ids=used_ids, needed=5)
 
-    # Map found clips to ranks 5 -> 1 (preferring highest duration/resolution or natural order)
-    labels = topic["labels"]
-    commentaries = topic["commentaries"]
+    # Compute each clip's climax window upfront for both Gemini Vision & FFmpeg render
+    for idx, c in enumerate(clips_found):
+        target_dur = 7.2 if idx == 4 else 6.4
+        c["target_dur"] = target_dur
+        c["start_sec"] = detect_climax_start(c["local_path"], target_dur, float(c["meta"]["duration"]))
+
+    ai_script = _generate_clip_aware_script(topic, clips_found)
     manifest_clips: list[dict[str, Any]] = []
-    for idx in range(5):
-        rank = 5 - idx
-        c = clips_found[idx]
-        manifest_clips.append({
-            "rank": rank,
-            "label": labels[idx],
-            "source": c["url"],
-            "start": "auto",
-            "duration": 7.2 if rank == 1 else 6.4,
-            "commentary": commentaries[idx],
-        })
+
+    if ai_script:
+        for item in ai_script["ordered_clips"]:
+            c = clips_found[int(item["clip_index"])]
+            rk = int(item["rank"])
+            dur = 7.2 if rk == 1 else 6.4
+            start_s = detect_climax_start(c["local_path"], dur, float(c["meta"]["duration"]))
+            manifest_clips.append({
+                "rank": rk,
+                "label": str(item["label"]).strip(),
+                "source": c["url"],
+                "start": start_s,
+                "duration": dur,
+                "commentary": str(item["commentary"]).strip(),
+            })
+        yt_title = str(ai_script.get("yt_title") or topic["yt_title"]).strip()
+    else:
+        labels = topic["labels"]
+        commentaries = topic["commentaries"]
+        for idx in range(5):
+            rank = 5 - idx
+            c = clips_found[idx]
+            dur = 7.2 if rank == 1 else 6.4
+            start_s = detect_climax_start(c["local_path"], dur, float(c["meta"]["duration"]))
+            manifest_clips.append({
+                "rank": rank,
+                "label": labels[idx],
+                "source": c["url"],
+                "start": start_s,
+                "duration": dur,
+                "commentary": commentaries[idx],
+            })
+        yt_title = topic["yt_title"]
 
     project_name = f"usa_{slug}"
     config.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -187,7 +502,6 @@ def run_usa_autopilot(
         tts_engine=tts_engine,
     )
 
-    yt_title = topic["yt_title"]
     yt_tags = topic.get("yt_tags") or ["shorts", "ranking", "caughtoncamera"]
     hashtags = " ".join(f"#{t.lstrip('#')}" for t in yt_tags[:6])
     yt_description = (
@@ -203,6 +517,7 @@ def run_usa_autopilot(
         "tags": yt_tags,
         "defaultLanguage": "en-US",
         "defaultAudioLanguage": "en-US",
+        "used_ai_script": ai_script is not None,
         "render": render_res,
     }
 
