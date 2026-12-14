@@ -1,7 +1,9 @@
 """Global configuration for Ranking Shorts Automation."""
 
 from pathlib import Path
+import hashlib
 import os
+import random
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -83,9 +85,25 @@ LABEL_FONT_PATH = resolve_font([
 SUBTITLE_FONT_NAME = "Arial" if os.name == "nt" else "DejaVu Sans"
 
 # Visual palette
-HIGHLIGHT_COLOR = "#00E5FF"  # Turquoise RankReel highlight
+ACCENT_PALETTE = [
+    "#38BDF8",  # Soft Sky Blue
+    "#F59E0B",  # Warm Amber
+    "#FB7185",  # Soft Coral Rose
+    "#34D399",  # Mint Emerald
+    "#A78BFA",  # Soft Violet
+    "#FDE047",  # Pale Gold
+]
+HIGHLIGHT_COLOR = ACCENT_PALETTE[0]
 TEXT_COLOR = "#FFFFFF"
 OUTLINE_COLOR = "#000000"
+
+
+def pick_accent_color(seed: str = "") -> str:
+    """Pick a deterministic soft-punchy accent color for a topic slug, or random if empty."""
+    if not seed:
+        return random.choice(ACCENT_PALETTE)
+    idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(ACCENT_PALETTE)
+    return ACCENT_PALETTE[idx]
 
 RANK_COLORS = {
     1: "#FFD700",  # Gold
