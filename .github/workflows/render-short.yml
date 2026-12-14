@@ -48,8 +48,12 @@ jobs:
 
       - name: Install FFmpeg and fonts
         run: |
+          if command -v ffmpeg >/dev/null && [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
+            echo "FFmpeg and fonts already pre-installed on runner; skipping apt-get."
+            exit 0
+          fi
           for i in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y --fix-missing ffmpeg fonts-dejavu-core fonts-liberation && break
+            sudo DEBIAN_FRONTEND=noninteractive timeout 90 apt-get update && sudo DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y --fix-missing ffmpeg fonts-dejavu-core fonts-liberation && break
             echo "apt-get retry $i..." && sleep 5
           done
 
