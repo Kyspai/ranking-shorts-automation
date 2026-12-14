@@ -1,0 +1,69 @@
+name: Render Ranking Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_json:
+        description: "Path to project JSON manifest"
+        required: true
+        default: "projects/ep01_publish_ready.json"
+        type: string
+      mode:
+        description: "Render mode"
+        required: true
+        default: "voiceover"
+        type: choice
+        options:
+          - voiceover
+          - pure
+      order:
+        description: "Playback order"
+        required: true
+        default: "shuffle"
+        type: choice
+        options:
+          - shuffle
+          - descending
+      tts:
+        description: "TTS engine"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - edge
+          - gemini
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Render Short
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python cli.py render "${{ inputs.project_json }}" --mode "${{ inputs.mode }}" --order "${{ inputs.order }}" --tts "${{ inputs.tts }}"
+
+      - name: Upload rendered Short
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-ranking-short
+          path: output/*.mp4
