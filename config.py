@@ -1,0 +1,86 @@
+"""Global configuration for Ranking Shorts Automation."""
+
+from pathlib import Path
+import os
+
+BASE_DIR = Path(__file__).resolve().parent
+REPORTS_DIR = BASE_DIR / "reports"
+PROJECTS_DIR = BASE_DIR / "projects"
+OUTPUT_DIR = BASE_DIR / "output"
+WORK_DIR = BASE_DIR / "work"
+CACHE_DIR = BASE_DIR / "cache"
+
+# Video canvas & encoding settings (9:16 YouTube Shorts)
+WIDTH = 1080
+HEIGHT = 1920
+FPS = 30
+CRF = 19
+AUDIO_BITRATE = "192k"
+AUDIO_SAMPLE_RATE = 48000
+TARGET_SHORTS_MAX_SECONDS = 45.0
+
+# Typography (cross-platform: Windows + Linux/GitHub Actions runners)
+_WIN_FONT_DIR = Path(r"C:\Windows\Fonts")
+_LINUX_FONT_DIRS = [
+    Path("/usr/share/fonts/truetype/liberation"),
+    Path("/usr/share/fonts/truetype/liberation2"),
+    Path("/usr/share/fonts/truetype/dejavu"),
+    Path("/usr/share/fonts/truetype"),
+    Path("/usr/share/fonts"),
+]
+
+
+def resolve_font(candidates: list[str]) -> str:
+    """Return the first existing font path across Windows and Linux font dirs."""
+    search_dirs = [_WIN_FONT_DIR] if os.name == "nt" else _LINUX_FONT_DIRS
+    for name in candidates:
+        p = Path(name)
+        if p.is_absolute() and p.exists():
+            return str(p)
+        for d in search_dirs:
+            candidate_path = d / name
+            if candidate_path.exists():
+                return str(candidate_path)
+    for d in search_dirs:
+        if d.exists():
+            for ttf in d.rglob("*.ttf"):
+                return str(ttf)
+    return ""
+
+
+TITLE_FONT_PATH = resolve_font([
+    "impact.ttf",
+    "arialbd.ttf",
+    "segoeuib.ttf",
+    "LiberationSans-Bold.ttf",
+    "DejaVuSans-Bold.ttf",
+])
+LABEL_FONT_PATH = resolve_font([
+    "arialbd.ttf",
+    "segoeuib.ttf",
+    "bahnschrift.ttf",
+    "LiberationSans-Bold.ttf",
+    "DejaVuSans-Bold.ttf",
+])
+SUBTITLE_FONT_NAME = "Arial" if os.name == "nt" else "DejaVu Sans"
+
+# Visual palette
+HIGHLIGHT_COLOR = "#00E5FF"  # Turquoise RankReel highlight
+TEXT_COLOR = "#FFFFFF"
+OUTLINE_COLOR = "#000000"
+
+RANK_COLORS = {
+    1: "#FFD700",  # Gold
+    2: "#E0E0E0",  # Silver
+    3: "#CD7F32",  # Bronze
+}
+DEFAULT_RANK_COLOR = "#FFFFFF"
+
+# TTS configuration (single consistent voice per video)
+EDGE_DEFAULT_VOICE = "en-US-AndrewNeural"
+GEMINI_DEFAULT_VOICE = "Sadaltager"
+
+
+def get_default_tts_engine() -> str:
+    """Select gemini when GEMINI_API_KEY is available, otherwise edge."""
+    return "gemini" if os.environ.get("GEMINI_API_KEY") else "edge"
