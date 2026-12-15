@@ -125,8 +125,12 @@ def get_default_tts_engine() -> str:
 
 
 # Background music configuration
-BGM_VOLUME_VOICEOVER = 0.14
-BGM_VOLUME_PURE = 0.22
+BGM_VOLUME_VOICEOVER = 0.15
+BGM_VOLUME_PURE = 0.18
+BGM_DUCK_THRESHOLD_VOICEOVER = 0.04
+BGM_DUCK_RATIO_VOICEOVER = 5.0
+BGM_DUCK_THRESHOLD_PURE = 0.06
+BGM_DUCK_RATIO_PURE = 3.5
 
 
 def pick_bgm_track(seed: str = "") -> Path | None:
