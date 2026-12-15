@@ -29,6 +29,8 @@ PROJECTS_DIR = BASE_DIR / "projects"
 OUTPUT_DIR = BASE_DIR / "output"
 WORK_DIR = BASE_DIR / "work"
 CACHE_DIR = BASE_DIR / "cache"
+ASSETS_DIR = BASE_DIR / "assets"
+BGM_DIR = ASSETS_DIR / "bgm"
 
 # Video canvas & encoding settings (9:16 YouTube Shorts)
 WIDTH = 1080
@@ -120,3 +122,24 @@ GEMINI_DEFAULT_VOICE = "Sadaltager"
 def get_default_tts_engine() -> str:
     """Select gemini when GEMINI_API_KEY is available, otherwise edge."""
     return "gemini" if os.environ.get("GEMINI_API_KEY") else "edge"
+
+
+# Background music configuration
+BGM_VOLUME_VOICEOVER = 0.14
+BGM_VOLUME_PURE = 0.22
+
+
+def pick_bgm_track(seed: str = "") -> Path | None:
+    """Pick a deterministic copyright-free BGM track from BGM_DIR, or random if empty."""
+    if not BGM_DIR.exists():
+        return None
+    tracks = sorted(
+        p for p in BGM_DIR.iterdir()
+        if p.is_file() and p.suffix.lower() in {".mp3", ".wav"}
+    )
+    if not tracks:
+        return None
+    if not seed:
+        return random.choice(tracks)
+    idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(tracks)
+    return tracks[idx]
