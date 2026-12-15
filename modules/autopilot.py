@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -17,7 +19,7 @@ import config
 from modules.clip_fetcher import detect_climax_start, fetch_clip, get_ytdlp_cookiefile, probe_video
 from modules.competitor_analyzer import analyze_channel
 from modules.video_builder import build_ranking_video
-from modules.youtube_uploader import has_youtube_credentials, upload_short
+from modules.youtube_uploader import has_youtube_credentials, post_hook_comment, upload_short
 
 TOPICS_PATH = config.BASE_DIR / "data" / "usa_topics.json"
 COMPETITORS_PATH = config.BASE_DIR / "data" / "competitor_channels.json"
@@ -472,7 +474,9 @@ def _generate_clip_aware_script(
             f"   - label (2 crisp words describing what actually happens in THAT clip)\n"
             f"   - commentary (10-14 words punchy US English narration specifically describing THAT clip, "
             f"referencing its rank like 'At number three...' or 'Taking number one...')\n"
-            f"2) 'yt_title': high-CTR English title under 75 chars ending with #shorts."
+            f"2) 'yt_title': high-CTR English title under 75 chars ending with #shorts.\n"
+            f"3) 'hook_comment': 1 short, natural, debate-sparking US English top comment "
+            f"(under 140 chars, no hashtags, max 1 emoji) referencing specific ranks (like #1 vs #2) to drive replies."
         )
         input_blocks.insert(0, {"type": "text", "text": prompt})
 
@@ -536,6 +540,34 @@ def _generate_clip_aware_script(
     except Exception as exc:
         print(f"[autopilot] Clip-aware script fallback ({str(exc)[:90]})")
         return None
+
+
+def _build_hook_comment(
+    topic: dict[str, Any],
+    manifest_clips: list[dict[str, Any]],
+    ai_script: dict[str, Any] | None,
+) -> str:
+    """Return a short debate-sparking US English hook comment, using AI output or deterministic fallback."""
+    if ai_script:
+        raw = " ".join(str(ai_script.get("hook_comment") or "").split()).strip()
+        if raw and len(raw) <= 220:
+            return raw
+
+    by_rank = {int(c.get("rank", 0)): str(c.get("label") or "").strip() for c in manifest_clips}
+    r1 = by_rank.get(1) or "#1"
+    r2 = by_rank.get(2) or "#2"
+    slug = str(topic.get("slug") or "")
+
+    templates = [
+        f"Wait, did {r1} really beat {r2} for #1? Let me know your order",
+        f"Unpopular opinion: {r2} should have been #1 over {r1}. Agree or disagree?",
+        f"That #{1} ({r1}) was unreal — which rank actually surprised you the most?",
+        f"Be honest, did #1 deserve the crown or did {r2} get robbed?",
+        f"Replayed {r1} three times already. What’s your honest #1?",
+        f"Hot take: #2 and #1 should swap spots. Drop your ranking below",
+    ]
+    idx = int(hashlib.md5(slug.encode("utf-8")).hexdigest(), 16) % len(templates)
+    return templates[idx][:220]
 
 
 def run_usa_autopilot(
@@ -629,12 +661,14 @@ def run_usa_autopilot(
         f"Ranking the craziest {topic['title_line2'].lower()} caught on camera — "
         f"did #1 deserve the top spot? Comment your #1 below!\n\n{hashtags}"
     )
+    hook_comment = _build_hook_comment(topic, manifest_clips, ai_script)
 
     meta_out = config.OUTPUT_DIR / f"{project_name}_meta.json"
     yt_meta = {
         "slug": slug,
         "title": yt_title,
         "description": yt_description,
+        "hook_comment": hook_comment,
         "tags": yt_tags,
         "defaultLanguage": "en-US",
         "defaultAudioLanguage": "en-US",
@@ -659,6 +693,16 @@ def run_usa_autopilot(
         )
         yt_meta["upload"] = upload_res
         print(f"[autopilot] Published: {upload_res['url']}")
+
+        if upload_res.get("video_id"):
+            time.sleep(4)
+            try:
+                comment_res = post_hook_comment(upload_res["video_id"], hook_comment)
+                yt_meta["comment"] = comment_res
+                print(f"[autopilot] Posted hook comment: {comment_res['text']}")
+            except Exception as exc:
+                yt_meta["comment_error"] = str(exc)
+                print(f"[autopilot] Hook comment warning: {exc}")
 
     meta_out.write_text(json.dumps(yt_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
