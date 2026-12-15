@@ -74,14 +74,17 @@ def main() -> int:
         def log_message(self, format: str, *a: object) -> None:
             return
 
-    auth_url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
-        "client_id": client_id,
-        "redirect_uri": redirect_uri,
-        "response_type": "code",
-        "scope": SCOPE,
-        "access_type": "offline",
-        "prompt": "consent",
-    })
+    auth_url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": SCOPE,
+            "access_type": "offline",
+            "prompt": "consent",
+        },
+        quote_via=urllib.parse.quote,
+    )
 
     server = http.server.HTTPServer(("127.0.0.1", port), Handler)
     print(f"Listening on http://127.0.0.1:{port} (redirect_uri={redirect_uri})")
