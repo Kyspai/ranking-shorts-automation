@@ -42,7 +42,11 @@ BANNED_TITLE_TERMS = (
     "anime",
     "video game",
     "cartoon",
+    "commercial",
+    "sponsored",
+    "promo",
 )
+BANNED_TITLE_REGEX = re.compile(r"\b(ad|ads|advert|advertisement)\b", re.IGNORECASE)
 
 
 def _load_topics() -> list[dict[str, Any]]:
@@ -274,7 +278,7 @@ def _discover_real_clips(
             seen_ids.add(vid_id)
 
             low_title = title.lower()
-            if any(bad in low_title for bad in BANNED_TITLE_TERMS):
+            if any(bad in low_title for bad in BANNED_TITLE_TERMS) or BANNED_TITLE_REGEX.search(title):
                 continue
             if dur and (dur < 6.0 or dur > 60.0):
                 continue
@@ -291,13 +295,19 @@ def _discover_real_clips(
     candidates.sort(key=lambda x: x["views"], reverse=True)
     print(f"[autopilot] Ranked {len(candidates)} candidate clips by view_count (top={candidates[0]['views']:,} views)" if candidates else "[autopilot] No candidates found")
 
-    verified: list[dict[str, Any]] = []
+    hd_clips: list[dict[str, Any]] = []
+    sd_fallback: list[dict[str, Any]] = []
+    max_attempts = max(needed * 3, 15)
+    attempts = 0
     temp_dir = config.WORK_DIR / "autopilot_candidates"
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     for cand in candidates:
-        if len(verified) >= needed:
+        if len(hd_clips) >= needed:
             break
+        if attempts >= max_attempts and len(hd_clips) + len(sd_fallback) >= needed:
+            break
+        attempts += 1
         vid_id = cand["id"]
         try:
             dest = temp_dir / f"{vid_id}.mp4"
@@ -305,21 +315,35 @@ def _discover_real_clips(
             meta = probe_video(fetched)
             if meta["width"] < 480 or meta["height"] < 360 or meta["duration"] < 6.0:
                 continue
-            verified.append({
+            item = {
                 "id": vid_id,
                 "url": cand["url"],
                 "title": cand["title"],
                 "views": cand["views"],
                 "local_path": fetched,
                 "meta": meta,
-            })
+            }
+            is_hd = min(meta["width"], meta["height"]) >= 720
+            if is_hd:
+                hd_clips.append(item)
+                tier = "HD"
+            else:
+                sd_fallback.append(item)
+                tier = "SD fallback"
             print(
-                f"[autopilot] Verified ({len(verified)}/{needed}): {vid_id} "
+                f"[autopilot] Verified [{tier}] (HD={len(hd_clips)}/{needed}, SD={len(sd_fallback)}): {vid_id} "
                 f"[{meta['width']}x{meta['height']}, {meta['duration']:.1f}s, {cand['views']:,} views] "
                 f"{cand['title'][:50]}"
             )
         except Exception as exc:
             print(f"[autopilot] Skipping {vid_id}: {str(exc)[:80]}")
+
+    verified = hd_clips[:needed]
+    if len(verified) < needed:
+        verified.extend(sd_fallback[: needed - len(verified)])
+    sd_used = max(0, len(verified) - min(len(hd_clips), needed))
+    hd_used = len(verified) - sd_used
+    print(f"[autopilot] Selected {len(verified)}/{needed} clips (HD={hd_used}, SD fallback={sd_used})")
 
     if len(verified) < needed:
         raise RuntimeError(f"Only found {len(verified)}/{needed} valid clips for queries: {queries}")
