@@ -387,13 +387,17 @@ def build_ranking_video(
         raw_meta = probe_video(concat_target)
         total_dur = max(0.5, float(raw_meta["duration"]))
         fade_out_start = max(0.0, total_dur - 0.8)
-        vol = config.BGM_VOLUME_VOICEOVER if mode == "voiceover" else config.BGM_VOLUME_PURE
+        default_vol = config.BGM_VOLUME_VOICEOVER if mode == "voiceover" else config.BGM_VOLUME_PURE
+        vol = float(data["bgm_volume"]) if data.get("bgm_volume") is not None else default_vol
+        sc_thresh = config.BGM_DUCK_THRESHOLD_VOICEOVER if mode == "voiceover" else config.BGM_DUCK_THRESHOLD_PURE
+        sc_ratio = config.BGM_DUCK_RATIO_VOICEOVER if mode == "voiceover" else config.BGM_DUCK_RATIO_PURE
         filter_complex = (
-            f"[0:a]aformat=sample_fmts=fltp:sample_rates={config.AUDIO_SAMPLE_RATE}:channel_layouts=stereo[main];"
+            f"[0:a]aformat=sample_fmts=fltp:sample_rates={config.AUDIO_SAMPLE_RATE}:channel_layouts=stereo,asplit=2[main][sc];"
             f"[1:a]aformat=sample_fmts=fltp:sample_rates={config.AUDIO_SAMPLE_RATE}:channel_layouts=stereo,"
             f"atrim=0:{total_dur:.3f},asetpts=PTS-STARTPTS,volume={vol},"
-            f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start:.3f}:d=0.8[bgm];"
-            f"[main][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]"
+            f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start:.3f}:d=0.8[bgm_raw];"
+            f"[bgm_raw][sc]sidechaincompress=threshold={sc_thresh}:ratio={sc_ratio}:attack=20:release=300:makeup=1[bgm_ducked];"
+            f"[main][bgm_ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]"
         )
         subprocess.run(
             [
@@ -428,7 +432,7 @@ def build_ranking_video(
             capture_output=True,
             text=True,
         )
-        print(f"[builder] Mixed BGM track: {bgm_path.name} (vol={vol})")
+        print(f"[builder] Mixed BGM track: {bgm_path.name} (vol={vol}, duck=on)")
 
     final_meta = probe_video(out_video)
     return {
