@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ YT_RESUMABLE_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
     "?uploadType=resumable&part=snippet,status"
 )
+YT_COMMENT_THREADS_URL = "https://www.googleapis.com/youtube/v3/commentThreads?part=snippet"
 
 
 def has_youtube_credentials() -> bool:
@@ -126,3 +128,72 @@ def upload_short(
         "url": f"https://www.youtube.com/shorts/{video_id}" if video_id else "",
         "privacy": privacy,
     }
+
+
+def post_hook_comment(video_id: str, text: str) -> dict[str, Any]:
+    """Post a top-level hook comment on an uploaded YouTube Short via Data API v3."""
+    clean_vid = (video_id or "").strip()
+    clean_text = " ".join((text or "").split())[:500]
+    if not clean_vid:
+        raise ValueError("Missing video_id for YouTube comment.")
+    if not clean_text:
+        raise ValueError("Hook comment text cannot be empty.")
+
+    client_id = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
+    refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
+    if not (client_id and client_secret and refresh_token):
+        raise RuntimeError(
+            "Missing YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, or YOUTUBE_REFRESH_TOKEN in environment."
+        )
+
+    access_token = _get_access_token(client_id, client_secret, refresh_token)
+    payload = {
+        "snippet": {
+            "videoId": clean_vid,
+            "topLevelComment": {
+                "snippet": {
+                    "textOriginal": clean_text,
+                }
+            },
+        }
+    }
+
+    last_err = ""
+    for attempt in range(1, 4):
+        resp = requests.post(
+            YT_COMMENT_THREADS_URL,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json; charset=UTF-8",
+            },
+            json=payload,
+            timeout=30,
+        )
+        if resp.status_code in (200, 201):
+            body = resp.json()
+            return {
+                "comment_id": str(body.get("id", "")),
+                "video_id": clean_vid,
+                "text": clean_text,
+            }
+
+        err_body = resp.text[:400]
+        lower_err = err_body.lower()
+        if (
+            "insufficientpermissions" in lower_err
+            or "insufficient authentication scopes" in lower_err
+        ):
+            raise RuntimeError(
+                "YouTube OAuth token lacks youtube.force-ssl scope. "
+                "Re-run python tools/get_youtube_token.py to refresh YOUTUBE_REFRESH_TOKEN."
+            )
+
+        last_err = f"HTTP {resp.status_code}: {err_body}"
+        if resp.status_code in (403, 404) or resp.status_code >= 500:
+            if attempt < 3:
+                time.sleep(4)
+                continue
+        raise RuntimeError(f"YouTube comment failed ({last_err})")
+
+    raise RuntimeError(f"YouTube comment failed after 3 attempts ({last_err})")
