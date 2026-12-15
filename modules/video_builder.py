@@ -228,6 +228,18 @@ def build_ranking_video(
     highlight_color = data.get("highlight_color", config.HIGHLIGHT_COLOR)
     channel_handle = data.get("channel_handle", "")
     sfx_enabled = bool(data.get("sfx_enabled", True))
+    bgm_enabled = bool(data.get("bgm_enabled", True))
+    bgm_override = str(data.get("bgm_track") or "").strip()
+    bgm_path: Path | None = None
+    if bgm_enabled:
+        if bgm_override:
+            cand_bgm = Path(bgm_override)
+            if not cand_bgm.is_absolute():
+                cand_bgm = config.BASE_DIR / cand_bgm
+            if cand_bgm.exists() and cand_bgm.is_file():
+                bgm_path = cand_bgm
+        if bgm_path is None:
+            bgm_path = config.pick_bgm_track(name)
     clips_list = data.get("clips") or []
     if not clips_list:
         raise ValueError("Manifest contains no clips.")
@@ -350,6 +362,7 @@ def build_ranking_video(
     concat_list.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
     out_video = config.OUTPUT_DIR / f"{name}_{mode}.mp4"
+    concat_target = (work_dir / "concat_raw.mp4") if bgm_path is not None else out_video
     subprocess.run(
         [
             "ffmpeg",
@@ -362,7 +375,7 @@ def build_ranking_video(
             concat_list.name,
             "-c",
             "copy",
-            str(out_video.resolve()),
+            str(concat_target.resolve()),
         ],
         cwd=str(work_dir),
         check=True,
@@ -370,12 +383,60 @@ def build_ranking_video(
         text=True,
     )
 
+    if bgm_path is not None:
+        raw_meta = probe_video(concat_target)
+        total_dur = max(0.5, float(raw_meta["duration"]))
+        fade_out_start = max(0.0, total_dur - 0.8)
+        vol = config.BGM_VOLUME_VOICEOVER if mode == "voiceover" else config.BGM_VOLUME_PURE
+        filter_complex = (
+            f"[0:a]aformat=sample_fmts=fltp:sample_rates={config.AUDIO_SAMPLE_RATE}:channel_layouts=stereo[main];"
+            f"[1:a]aformat=sample_fmts=fltp:sample_rates={config.AUDIO_SAMPLE_RATE}:channel_layouts=stereo,"
+            f"atrim=0:{total_dur:.3f},asetpts=PTS-STARTPTS,volume={vol},"
+            f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start:.3f}:d=0.8[bgm];"
+            f"[main][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]"
+        )
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(concat_target.resolve()),
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(bgm_path.resolve()),
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                "0:v",
+                "-map",
+                "[aout]",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                config.AUDIO_BITRATE,
+                "-ar",
+                str(config.AUDIO_SAMPLE_RATE),
+                "-movflags",
+                "+faststart",
+                str(out_video.resolve()),
+            ],
+            cwd=str(work_dir),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        print(f"[builder] Mixed BGM track: {bgm_path.name} (vol={vol})")
+
     final_meta = probe_video(out_video)
     return {
         "output_path": str(out_video),
         "mode": mode,
         "play_order": play_order,
         "voice": locked_voice if mode == "voiceover" else None,
+        "bgm_track": bgm_path.name if bgm_path else None,
         "duration": round(float(final_meta["duration"]), 2),
         "width": final_meta["width"],
         "height": final_meta["height"],
