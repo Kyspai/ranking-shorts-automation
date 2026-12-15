@@ -1,5 +1,21 @@
 {
-  "used_topics": [],
-  "used_video_ids": [],
-  "published": []
+  "used_topics": [
+    "dad_reflexes"
+  ],
+  "used_video_ids": [
+    "idvGrDqjYyY",
+    "lAvKgQLtKsY",
+    "gKF9jumhTPc",
+    "1QtD-mS___E",
+    "d3OPk5ETjKU"
+  ],
+  "published": [
+    {
+      "slug": "dad_reflexes",
+      "timestamp_utc": "2026-12-15T10:36:12.203742+00:00",
+      "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_dad_reflexes_voiceover.mp4",
+      "duration": 38.12,
+      "youtube_url": "https://www.youtube.com/shorts/4JLBhnqE9Jo"
+    }
+  ]
 }
