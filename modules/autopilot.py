@@ -570,7 +570,7 @@ def _generate_clip_aware_script(
         input_blocks.insert(0, {"type": "text", "text": prompt})
 
         client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+        models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
 
         for model_name in models_to_try:
             try:
