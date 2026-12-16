@@ -1,0 +1,52 @@
+name: Daily CEO Monitor & Auto-Healer
+
+on:
+  schedule:
+    # 07:00 UTC = 10:00 Europe/Istanbul daily report & health audit
+    - cron: "0 7 * * *"
+  workflow_run:
+    workflows:
+      - "Daily USA Prime-Time Autopilot"
+    types:
+      - completed
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: ceo-monitor
+  cancel-in-progress: false
+
+jobs:
+  audit-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install monitor dependencies
+        run: python -m pip install --upgrade pip && pip install requests google-genai
+
+      - name: Run Cloud CEO Monitor & Auto-Healer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -u tools/ceo_monitor.py
+
+      - name: Commit daily CEO report if updated
+        run: |
+          if [ -n "$(git status --porcelain reports/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add reports/daily_ceo_report.md
+            git commit -m "Update daily CEO report [skip ci]"
+            git push
+          fi
