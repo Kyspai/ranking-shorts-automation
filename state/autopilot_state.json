@@ -1,7 +1,8 @@
 {
   "used_topics": [
     "dad_reflexes",
-    "last_second_saves"
+    "last_second_saves",
+    "animal_escapes"
   ],
   "used_video_ids": [
     "idvGrDqjYyY",
@@ -13,7 +14,12 @@
     "-3N2hLorjns",
     "1S6JtcxFvUM",
     "wQCeQKQ7_vI",
-    "TKZjOpOZls4"
+    "TKZjOpOZls4",
+    "1XrTzhkFZps",
+    "M5f1mujvggo",
+    "VhcUPGF4xX0",
+    "ZaaK36mX_Pk",
+    "cXZhgGtTygg"
   ],
   "published": [
     {
@@ -29,6 +35,13 @@
       "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_last_second_saves_voiceover.mp4",
       "duration": 32.83,
       "youtube_url": "https://www.youtube.com/shorts/joqLaWB1Nzs"
+    },
+    {
+      "slug": "animal_escapes",
+      "timestamp_utc": "2026-12-16T22:49:04.718297+00:00",
+      "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_animal_escapes_voiceover.mp4",
+      "duration": 43.14,
+      "youtube_url": "https://www.youtube.com/shorts/POSNiqNL4WY"
     }
   ]
 }
