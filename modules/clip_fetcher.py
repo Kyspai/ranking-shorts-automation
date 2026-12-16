@@ -171,7 +171,7 @@ def probe_video(path: Path) -> dict[str, Any]:
 
 
 def detect_climax_start(path: Path, target_duration: float, total_duration: float) -> float:
-    """Estimate the best clip start time so the loudest climax moment lands ~65% into the window."""
+    """Estimate the best clip start time so the loudest climax moment lands ~50% into the window."""
     if total_duration <= 0 or total_duration <= target_duration:
         return 0.0
 
@@ -208,7 +208,7 @@ def detect_climax_start(path: Path, target_duration: float, total_duration: floa
 
         min_idx = min(int(max(1, total_duration * 0.2)), num_secs - 1)
         peak_sec = int(min_idx + np.argmax(rms[min_idx:])) + 0.5
-        start = max(0.0, min(peak_sec - target_duration * 0.65, max_start))
+        start = max(0.0, min(peak_sec - target_duration * 0.50, max_start))
         return round(float(start), 2)
     except Exception:
         return fallback
