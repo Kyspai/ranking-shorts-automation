@@ -293,8 +293,8 @@ def _discover_real_clips(
                 "dur": dur,
             })
 
-    # Prioritize highest-view viral clips (visual director handles exact start/end slicing)
-    candidates.sort(key=lambda x: x["views"], reverse=True)
+    # Prefer tight single-action Shorts (<=28s) first, ranked by view_count descending within each tier
+    candidates.sort(key=lambda x: (0 if (x["dur"] and 6.0 <= x["dur"] <= 28.0) else 1, -x["views"]))
     print(f"[autopilot] Ranked {len(candidates)} candidate clips by view_count (top={candidates[0]['views']:,} views)" if candidates else "[autopilot] No candidates found")
 
     hd_clips: list[dict[str, Any]] = []
@@ -356,10 +356,10 @@ def _build_timestamped_contact_sheet(
     video_path: Path,
     total_dur: float,
     out_jpg: Path,
-    cols: int = 5,
-    rows: int = 3,
+    cols: int = 6,
+    rows: int = 4,
 ) -> bytes | None:
-    """Create a 5x3 timestamped contact sheet across the clip so Gemini can pick exact start/end."""
+    """Create a 6x4 timestamped contact sheet across the clip so Gemini can pick exact start/end."""
     from PIL import Image, ImageDraw, ImageFont
 
     total_tiles = cols * rows
@@ -426,13 +426,102 @@ def _build_timestamped_contact_sheet(
         return None
 
 
+def _strip_json_fences(raw_text: str) -> str:
+    txt = (raw_text or "").strip()
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.IGNORECASE)
+        txt = re.sub(r"\s*```$", "", txt)
+    return txt.strip()
+
+
+def _parse_and_validate_ai_script(
+    raw_text: str,
+    clips: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Parse Gemini Vision JSON, normalize 1-based indices if needed, and anchor payoff windows."""
+    try:
+        parsed = json.loads(_strip_json_fences(raw_text))
+    except Exception as exc:
+        return None, f"invalid JSON ({str(exc)[:80]})"
+
+    if not isinstance(parsed, dict):
+        return None, f"expected JSON object, got {type(parsed).__name__}"
+
+    ordered = parsed.get("ordered_clips")
+    if not isinstance(ordered, list) or len(ordered) != len(clips):
+        actual = len(ordered) if isinstance(ordered, list) else type(ordered).__name__
+        return None, f"ordered_clips must have {len(clips)} items, got {actual}"
+
+    raw_indices: list[int] = []
+    for item in ordered:
+        if not isinstance(item, dict):
+            return None, "ordered_clips item is not an object"
+        try:
+            raw_indices.append(int(item.get("clip_index", -1)))
+        except (TypeError, ValueError):
+            return None, f"non-integer clip_index={item.get('clip_index')!r}"
+
+    # Auto-normalize 1-based clip_index ({1..5} -> {0..4}) if returned by the model
+    if set(raw_indices) == set(range(1, len(clips) + 1)):
+        for item in ordered:
+            item["clip_index"] = int(item["clip_index"]) - 1
+
+    seen_idx: set[int] = set()
+    seen_rank: set[int] = set()
+    for item in ordered:
+        c_idx = int(item.get("clip_index", -1))
+        try:
+            rk = int(item.get("rank", -1))
+        except (TypeError, ValueError):
+            return None, f"non-integer rank={item.get('rank')!r}"
+        lbl = str(item.get("label") or "").strip()
+        comm = str(item.get("commentary") or "").strip()
+        if c_idx not in range(len(clips)):
+            return None, f"invalid clip_index={c_idx}"
+        if rk not in range(1, len(clips) + 1):
+            return None, f"invalid rank={rk}"
+        if not lbl or not comm:
+            return None, f"missing label or commentary for clip_index={c_idx}"
+
+        total_dur = float(clips[c_idx]["meta"]["duration"])
+        raw_start = float(item.get("start_sec", 0.0))
+        raw_end = float(item.get("end_sec", raw_start + 7.0))
+        # Add +1.0s post-payoff reaction buffer and anchor end_s so payoff is never cut mid-action
+        end_s = max(min(total_dur, raw_end + 1.0), min(total_dur, 6.5))
+        win = max(6.5, min(9.5, end_s - max(0.0, raw_start)))
+        start_s = max(0.0, end_s - win)
+        win = min(win, max(0.5, total_dur - start_s))
+        item["start_sec"] = round(start_s, 2)
+        item["duration"] = round(win, 2)
+
+        seen_idx.add(c_idx)
+        seen_rank.add(rk)
+
+    if len(seen_idx) != len(clips) or len(seen_rank) != len(clips):
+        return None, f"duplicate/missing clip_index={sorted(seen_idx)} or rank={sorted(seen_rank)}"
+
+    # Keep total duration <= 44.5s while preserving end_s payoffs (trim from start_sec)
+    total_win = sum(float(it["duration"]) for it in ordered)
+    if total_win > 44.5:
+        excess = total_win - 44.5
+        for it in ordered:
+            trim = min(excess, max(0.0, float(it["duration"]) - 6.0))
+            if trim > 0:
+                it["start_sec"] = round(float(it["start_sec"]) + trim, 2)
+                it["duration"] = round(float(it["duration"]) - trim, 2)
+                excess -= trim
+
+    return parsed, None
+
+
 def _generate_clip_aware_script(
     topic: dict[str, Any],
     clips: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Use Gemini Vision on each clip's timestamped contact sheet to pick start/end, labels & script."""
+    """Use Gemini Vision on each clip's 6x4 timestamped contact sheet to pick start/end, labels & script."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
+        print("[autopilot] Gemini Vision skipped: missing GEMINI_API_KEY")
         return None
 
     try:
@@ -451,7 +540,7 @@ def _generate_clip_aware_script(
                 f"Clip {idx}: total_duration={dur:.1f}s, title='{c['title']}', views={c['views']:,}"
             )
             if jpg_bytes:
-                input_blocks.append({"type": "text", "text": f"Clip {idx} 15-frame timestamped timeline (0s to {dur:.1f}s):"})
+                input_blocks.append({"type": "text", "text": f"Clip {idx} 24-frame timestamped timeline (0s to {dur:.1f}s):"})
                 input_blocks.append({
                     "type": "image",
                     "data": base64.b64encode(jpg_bytes).decode("ascii"),
@@ -462,7 +551,7 @@ def _generate_clip_aware_script(
             f"You are directing a viral US YouTube Ranking Short titled "
             f"'{topic['title_line1']} {topic['title_line2']}'.\n"
             f"Here are the 5 verified clips:\n" + "\n".join(clip_lines) + "\n\n"
-            f"Read the yellow timestamps (e.g. '12.4s') on each 5x3 contact sheet carefully. "
+            f"Read the yellow timestamps (e.g. '12.4s') on each 6x4 contact sheet carefully. "
             f"Return a JSON object with:\n"
             f"1) 'ordered_clips': array of exactly 5 objects covering clip_index 0..4, ranked 5 down to 1 "
             f"(rank 1 MUST be the most shocking/impressive clip):\n"
@@ -481,64 +570,33 @@ def _generate_clip_aware_script(
         input_blocks.insert(0, {"type": "text", "text": prompt})
 
         client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-        interaction = client.interactions.create(
-            model="gemini-3.5-flash-lite",
-            input=input_blocks,
-            response_format={"type": "text", "mime_type": "application/json"},
-            store=False,
-        )
-        parsed = json.loads(interaction.output_text)
-        if not isinstance(parsed, dict):
-            return None
+        models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
 
-        ordered = parsed.get("ordered_clips")
-        if not isinstance(ordered, list) or len(ordered) != 5:
-            return None
+        for model_name in models_to_try:
+            try:
+                interaction = client.interactions.create(
+                    model=model_name,
+                    input=input_blocks,
+                    response_format={"type": "text", "mime_type": "application/json"},
+                    store=False,
+                )
+                raw_text = getattr(interaction, "output_text", None) or ""
+                parsed, err_reason = _parse_and_validate_ai_script(raw_text, clips)
+                if parsed is not None:
+                    win_summary = ", ".join(
+                        f"#{it['rank']}=clip{it['clip_index']}[{it['start_sec']:.1f}..{it['start_sec'] + it['duration']:.1f}s]"
+                        for it in sorted(parsed["ordered_clips"], key=lambda x: -int(x["rank"]))
+                    )
+                    print(f"[autopilot] Gemini Vision ({model_name}) directed cuts: {win_summary}")
+                    return parsed
+                print(f"[autopilot] Gemini Vision ({model_name}) rejected output: {err_reason}")
+            except Exception as exc:
+                print(f"[autopilot] Gemini Vision ({model_name}) request failed: {str(exc)[:100]}")
 
-        seen_idx: set[int] = set()
-        seen_rank: set[int] = set()
-        for item in ordered:
-            if not isinstance(item, dict):
-                return None
-            c_idx = int(item.get("clip_index", -1))
-            rk = int(item.get("rank", -1))
-            lbl = str(item.get("label") or "").strip()
-            comm = str(item.get("commentary") or "").strip()
-            if c_idx not in range(5) or rk not in range(1, 6) or not lbl or not comm:
-                return None
-
-            total_dur = float(clips[c_idx]["meta"]["duration"])
-            raw_start = float(item.get("start_sec", 0.0))
-            raw_end = float(item.get("end_sec", raw_start + 7.0))
-            end_s = max(min(total_dur, raw_end), min(total_dur, 6.0))
-            win = max(6.0, min(9.0, end_s - max(0.0, raw_start)))
-            # Anchor end_s so payoff is never cut off; adjust start_s backward
-            start_s = max(0.0, end_s - win)
-            win = min(win, max(0.5, total_dur - start_s))
-            item["start_sec"] = round(start_s, 2)
-            item["duration"] = round(win, 2)
-
-            seen_idx.add(c_idx)
-            seen_rank.add(rk)
-
-        if len(seen_idx) != 5 or len(seen_rank) != 5:
-            return None
-
-        # Keep total duration <= 44.5s while preserving end_sec payoffs
-        total_win = sum(float(it["duration"]) for it in ordered)
-        if total_win > 44.5:
-            excess = total_win - 44.5
-            for it in ordered:
-                trim = min(excess, max(0.0, float(it["duration"]) - 6.0))
-                if trim > 0:
-                    it["start_sec"] = round(float(it["start_sec"]) + trim, 2)
-                    it["duration"] = round(float(it["duration"]) - trim, 2)
-                    excess -= trim
-
-        print("[autopilot] Gemini Vision directed start/end windows, labels, ranking, and commentary.")
-        return parsed
+        print("[autopilot] Clip-aware script fallback: all Vision attempts failed")
+        return None
     except Exception as exc:
-        print(f"[autopilot] Clip-aware script fallback ({str(exc)[:90]})")
+        print(f"[autopilot] Clip-aware script fallback ({str(exc)[:100]})")
         return None
 
 
