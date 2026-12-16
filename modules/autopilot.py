@@ -47,8 +47,23 @@ BANNED_TITLE_TERMS = (
     "commercial",
     "sponsored",
     "promo",
+    "formula 1",
+    "formula one",
+    "premier league",
+    "champions league",
+    "super bowl",
+    "touchdown",
+    "interception",
+    "highlights",
+    "broadcast",
+    "fox sports",
+    "cbs sports",
+    "nbc sports",
 )
-BANNED_TITLE_REGEX = re.compile(r"\b(ad|ads|advert|advertisement)\b", re.IGNORECASE)
+BANNED_TITLE_REGEX = re.compile(
+    r"\b(ad|ads|advert|advertisement|nfl|nba|mlb|nhl|f1|ufc|wwe|espn|nascar|uefa)\b",
+    re.IGNORECASE,
+)
 
 
 def _load_topics() -> list[dict[str, Any]]:
