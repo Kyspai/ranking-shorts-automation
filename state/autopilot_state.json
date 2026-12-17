@@ -2,7 +2,8 @@
   "used_topics": [
     "dad_reflexes",
     "last_second_saves",
-    "animal_escapes"
+    "animal_escapes",
+    "lucky_moments"
   ],
   "used_video_ids": [
     "idvGrDqjYyY",
@@ -19,7 +20,12 @@
     "M5f1mujvggo",
     "VhcUPGF4xX0",
     "ZaaK36mX_Pk",
-    "cXZhgGtTygg"
+    "cXZhgGtTygg",
+    "t1CKesTyTpI",
+    "UggO5br2llo",
+    "pis8z054DjI",
+    "1ATQhXfHziY",
+    "VuUi8m6l8co"
   ],
   "published": [
     {
@@ -27,21 +33,57 @@
       "timestamp_utc": "2026-12-15T10:36:12.203742+00:00",
       "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_dad_reflexes_voiceover.mp4",
       "duration": 38.12,
-      "youtube_url": "https://www.youtube.com/shorts/4JLBhnqE9Jo"
+      "youtube_url": "https://www.youtube.com/shorts/4JLBhnqE9Jo",
+      "stats": {
+        "views": 1515,
+        "likes": 0,
+        "comments": 1,
+        "title": "RANKING FASTEST DAD REFLEXES #shorts",
+        "age_hours": 52.4,
+        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+      },
+      "yt_title": "RANKING FASTEST DAD REFLEXES #shorts"
     },
     {
       "slug": "last_second_saves",
       "timestamp_utc": "2026-12-15T23:33:01.955689+00:00",
       "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_last_second_saves_voiceover.mp4",
       "duration": 32.83,
-      "youtube_url": "https://www.youtube.com/shorts/joqLaWB1Nzs"
+      "youtube_url": "https://www.youtube.com/shorts/joqLaWB1Nzs",
+      "stats": {
+        "views": 10,
+        "likes": 0,
+        "comments": 1,
+        "title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts",
+        "age_hours": 39.4,
+        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+      },
+      "yt_title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts"
     },
     {
       "slug": "animal_escapes",
       "timestamp_utc": "2026-12-16T22:49:04.718297+00:00",
       "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_animal_escapes_voiceover.mp4",
       "duration": 43.14,
-      "youtube_url": "https://www.youtube.com/shorts/POSNiqNL4WY"
+      "youtube_url": "https://www.youtube.com/shorts/POSNiqNL4WY",
+      "stats": {
+        "views": 4,
+        "likes": 0,
+        "comments": 1,
+        "title": "Smartest Animal Escapes Ranked! #shorts",
+        "age_hours": 16.1,
+        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+      },
+      "yt_title": "Smartest Animal Escapes Ranked! #shorts"
+    },
+    {
+      "slug": "lucky_moments",
+      "timestamp_utc": "2026-12-17T15:02:19.598031+00:00",
+      "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_lucky_moments_voiceover.mp4",
+      "duration": 40.31,
+      "youtube_url": "https://www.youtube.com/shorts/RcBPdpqwaU4",
+      "yt_title": "RANKING LUCKIEST PEOPLE ALIVE #shorts",
+      "hook_comment": "No way #1 survived that jump! Was #2 even luckier avoiding that drone drop? 😱"
     }
   ]
 }
