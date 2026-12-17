@@ -1,13 +1,13 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
-## 2026-12-17 (07:54 UTC · SAĞLIKLI)
+## 2026-12-17 (23:10 UTC · HATA)
 
-- **Tetikleyen:** `schedule` | **Son Autopilot Run:** [49924091758](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/49924091758) (`success`, deneme `1`, `2026-12-16T22:44:57Z`)
-- **Konu & Video:** `animal_escapes (RANKING SMARTEST / ANIMAL ESCAPES)` | Süre: `43.14s` | YouTube: https://www.youtube.com/shorts/POSNiqNL4WY (Aktif (`200 OK` · Smartest Animal Escapes Ranked! #shorts))
-- **Klipler & Müzik:** `Selected 5/5 clips (HD=5, SD fallback=0)` | BGM: `hiphop_101.mp3 (vol=0.15, duck=on)`
-- **Gemini Vision Kesim:** Aktif (`Gemini Vision (gemini-3.5-flash) directed cuts: #5=clip2[3.7..11.4s], #4=clip1[6.8..15.3s], #3=clip4[37.6..46.7s], #2=clip0[11.5..20.1s], #1=clip3[15.3..24.5s]`)
-- **Hook Yorum:** Atıldı (`Was opening the garage door at rank 2 smarter than dodging a lion at rank 1? 🦁`)
-- **Kanal Stoku:** `3` yayınlanmış Shorts · `15` benzersiz klip kullanıldı
+- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50175979041](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50175979041) (`cancelled`, deneme `1`, `2026-12-17T22:44:39Z`)
+- **Konu & Video:** `trick_shots (RANKING UNREAL / TRICK SHOTS)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
+- **Klipler & Müzik:** `Selected 5/5 clips (HD=5, SD fallback=0)` | BGM: `—`
+- **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
+- **Hook Yorum:** Uyarı (`atılmadı`)
+- **Kanal Stoku:** `4` yayınlanmış Shorts · `20` benzersiz klip kullanıldı
 - **Auto-Healer:** Müdahale gerekmedi.
 
 ## 2026-12-16 (07:54 UTC · SAĞLIKLI)
