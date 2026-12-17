@@ -92,6 +92,78 @@ def _save_state(state: dict[str, Any]) -> None:
     STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _fetch_public_stats(video_id: str) -> dict[str, Any] | None:
+    """Read public view/like/comment counts for one of our Shorts via yt-dlp (no extra OAuth scope)."""
+    opts: dict[str, Any] = {"quiet": True, "no_warnings": True, "skip_download": True}
+    cookiefile = get_ytdlp_cookiefile()
+    if cookiefile:
+        opts["cookiefile"] = cookiefile
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/shorts/{video_id}", download=False)
+        return {
+            "views": int(info.get("view_count") or 0),
+            "likes": int(info.get("like_count") or 0),
+            "comments": int(info.get("comment_count") or 0),
+            "title": str(info.get("title") or ""),
+        }
+    except Exception as exc:
+        print(f"[memory] Stats fetch failed for {video_id}: {str(exc)[:80]}")
+        return None
+
+
+def _refresh_performance(state: dict[str, Any]) -> None:
+    """Update every published entry in state with fresh public stats and its age in hours."""
+    now = datetime.now(timezone.utc)
+    for entry in state.get("published") or []:
+        url = str(entry.get("youtube_url") or "")
+        vid = url.rstrip("/").rsplit("/", 1)[-1] if url else ""
+        if not vid:
+            continue
+        stats = _fetch_public_stats(vid)
+        if not stats:
+            continue
+        try:
+            published_at = datetime.fromisoformat(str(entry.get("timestamp_utc")))
+            age_h = round((now - published_at).total_seconds() / 3600, 1)
+        except Exception:
+            age_h = None
+        entry["stats"] = {**stats, "age_hours": age_h, "checked_utc": now.isoformat()}
+        if not entry.get("yt_title"):
+            entry["yt_title"] = stats["title"]
+        print(f"[memory] {vid} ({entry.get('slug')}): {stats['views']:,} views after {age_h}h")
+
+
+def _build_performance_context(state: dict[str, Any], min_age_hours: float = 24.0) -> str:
+    """Summarize this channel's own winners and losers so Gemini learns from real results."""
+    matured = [
+        e for e in state.get("published") or []
+        if e.get("stats") and (e["stats"].get("age_hours") or 0) >= min_age_hours
+    ]
+    if not matured:
+        return ""
+    matured.sort(key=lambda e: int(e["stats"]["views"]), reverse=True)
+    best_views = int(matured[0]["stats"]["views"])
+
+    def _fmt(e: dict[str, Any]) -> str:
+        s = e["stats"]
+        hook = e.get("hook_comment") or ""
+        line = f"- '{e.get('yt_title') or s.get('title')}' (topic={e.get('slug')}, {s['views']:,} views, {s.get('likes', 0)} likes)"
+        return line + (f" | hook comment: '{hook}'" if hook else "")
+
+    winners = [e for e in matured if int(e["stats"]["views"]) >= max(300, best_views * 0.5)][:3]
+    losers = [e for e in matured if int(e["stats"]["views"]) < max(100, best_views * 0.1) and e not in winners][:3]
+
+    parts = ["OUR CHANNEL'S REAL RESULTS (learn from them):"]
+    if winners:
+        parts.append("WINNERS - copy their title style, energy and topic angle:")
+        parts.extend(_fmt(e) for e in winners)
+    if losers:
+        parts.append("FLOPS - avoid their title style and angle:")
+        parts.extend(_fmt(e) for e in losers)
+    return "\n".join(parts) if (winners or losers) else ""
+
+
 def _slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return s[:40] or "viral_topic"
@@ -308,8 +380,14 @@ def _discover_real_clips(
                 "dur": dur,
             })
 
-    # Prefer tight single-action Shorts (<=28s) first, ranked by view_count descending within each tier
-    candidates.sort(key=lambda x: (0 if (x["dur"] and 6.0 <= x["dur"] <= 28.0) else 1, -x["views"]))
+    # Prefer proven (>=50K views) tight single-action Shorts (<=28s) first; everything else by view_count.
+    # The view floor stops near-zero-view random uploads from jumping the queue just for being short.
+    candidates.sort(
+        key=lambda x: (
+            0 if (x["dur"] and 6.0 <= x["dur"] <= 28.0 and x["views"] >= 50_000) else 1,
+            -x["views"],
+        )
+    )
     print(f"[autopilot] Ranked {len(candidates)} candidate clips by view_count (top={candidates[0]['views']:,} views)" if candidates else "[autopilot] No candidates found")
 
     hd_clips: list[dict[str, Any]] = []
@@ -532,6 +610,7 @@ def _parse_and_validate_ai_script(
 def _generate_clip_aware_script(
     topic: dict[str, Any],
     clips: list[dict[str, Any]],
+    performance_context: str = "",
 ) -> dict[str, Any] | None:
     """Use Gemini Vision on each clip's 6x4 timestamped contact sheet to pick start/end, labels & script."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -566,7 +645,8 @@ def _generate_clip_aware_script(
             f"You are directing a viral US YouTube Ranking Short titled "
             f"'{topic['title_line1']} {topic['title_line2']}'.\n"
             f"Here are the 5 verified clips:\n" + "\n".join(clip_lines) + "\n\n"
-            f"Read the yellow timestamps (e.g. '12.4s') on each 6x4 contact sheet carefully. "
+            + (f"{performance_context}\n\n" if performance_context else "")
+            + f"Read the yellow timestamps (e.g. '12.4s') on each 6x4 contact sheet carefully. "
             f"Return a JSON object with:\n"
             f"1) 'ordered_clips': array of exactly 5 objects covering clip_index 0..4, ranked 5 down to 1 "
             f"(rank 1 MUST be the most shocking/impressive clip):\n"
@@ -655,6 +735,13 @@ def run_usa_autopilot(
     """Run one complete US-targeted Ranking Short production (and optional YouTube upload) cycle."""
     topics = _load_topics()
     state = _load_state()
+    try:
+        _refresh_performance(state)
+    except Exception as exc:
+        print(f"[memory] Performance refresh skipped: {str(exc)[:80]}")
+    performance_context = _build_performance_context(state)
+    if performance_context:
+        print("[memory] Feeding channel winners/flops into Gemini:\n" + performance_context)
     topic = _select_topic(topics, state, topic_slug)
     slug = topic["slug"]
 
@@ -668,7 +755,7 @@ def run_usa_autopilot(
         c["target_dur"] = target_dur
         c["start_sec"] = detect_climax_start(c["local_path"], target_dur, float(c["meta"]["duration"]))
 
-    ai_script = _generate_clip_aware_script(topic, clips_found)
+    ai_script = _generate_clip_aware_script(topic, clips_found, performance_context)
     manifest_clips: list[dict[str, Any]] = []
 
     if ai_script:
@@ -791,6 +878,8 @@ def run_usa_autopilot(
             "output_path": render_res["output_path"],
             "duration": render_res["duration"],
             "youtube_url": upload_res["url"] if upload_res else None,
+            "yt_title": yt_title,
+            "hook_comment": hook_comment,
         })
         _save_state(state)
 
