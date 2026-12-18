@@ -130,11 +130,12 @@ def _check_youtube_oembed(youtube_url: str | None) -> str:
         return f"Kontrol edilemedi ({str(exc)[:80]})"
 
 
-def _rerun_failed_jobs(repo: str, run_id: int, token: str) -> str:
-    url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs"
+def _rerun_failed_jobs(repo: str, run_id: int, token: str, conclusion: str = "failure") -> str:
+    endpoint = "rerun" if conclusion == "cancelled" else "rerun-failed-jobs"
+    url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/{endpoint}"
     resp = requests.post(url, headers=_gh_headers(token), timeout=30)
     if resp.status_code in (201, 202, 204):
-        return f"Geçici hata olasılığına karşı `run {run_id}` otomatik yeniden tetiklendi (`rerun-failed-jobs`)."
+        return f"Geçici hata/timeout olasılığına karşı `run {run_id}` otomatik yeniden tetiklendi (`{endpoint}`)."
     return f"Otomatik yeniden başlatma başarısız (`HTTP {resp.status_code}`: {resp.text[:140]})."
 
 
@@ -145,7 +146,7 @@ def _gemini_diagnose(conclusion: str, parsed: dict[str, Any]) -> str | None:
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 120000})
         snippet = "\n".join(parsed["error_lines"]) or parsed["vision_detail"] or parsed["hook_warning"] or "No traceback captured."
         prompt = (
             "Sen bir YouTube Shorts Python/FFmpeg/yt-dlp otomasyonunun baş mühendisisin.\n"
@@ -270,9 +271,9 @@ def main() -> int:
     heal_action = "Müdahale gerekmedi."
     ai_diagnosis = None
 
-    if conclusion == "failure":
+    if conclusion in ("failure", "cancelled"):
         if run_attempt == 1 and not parsed["permanent_auth_issue"] and token:
-            heal_action = _rerun_failed_jobs(repo, run_id, token)
+            heal_action = _rerun_failed_jobs(repo, run_id, token, conclusion=conclusion)
         else:
             heal_action = "Kalıcı hata veya tekrar başarısızlığı — kullanıcı/kod müdahalesi gerekiyor."
             ai_diagnosis = _gemini_diagnose(conclusion, parsed)
