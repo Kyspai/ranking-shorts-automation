@@ -1,5 +1,15 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
+## 2026-12-18 (07:56 UTC · HATA)
+
+- **Tetikleyen:** `schedule` | **Son Autopilot Run:** [50175979041](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50175979041) (`cancelled`, deneme `1`, `2026-12-17T22:44:39Z`)
+- **Konu & Video:** `trick_shots (RANKING UNREAL / TRICK SHOTS)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
+- **Klipler & Müzik:** `Selected 5/5 clips (HD=5, SD fallback=0)` | BGM: `—`
+- **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
+- **Hook Yorum:** Uyarı (`atılmadı`)
+- **Kanal Stoku:** `4` yayınlanmış Shorts · `20` benzersiz klip kullanıldı
+- **Auto-Healer:** Müdahale gerekmedi.
+
 ## 2026-12-17 (23:10 UTC · HATA)
 
 - **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50175979041](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50175979041) (`cancelled`, deneme `1`, `2026-12-17T22:44:39Z`)
