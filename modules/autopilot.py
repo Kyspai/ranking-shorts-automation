@@ -180,7 +180,7 @@ def _synthesize_topics_from_outliers(
         try:
             from google import genai
 
-            client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+            client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 120000})
             summary_lines = "\n".join(
                 f"- [{o['channel']}] {o['title']} ({o['views']:,} views, {o['outlier_ratio']}x median)"
                 for o in outliers[:15]
@@ -664,7 +664,7 @@ def _generate_clip_aware_script(
         )
         input_blocks.insert(0, {"type": "text", "text": prompt})
 
-        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 120000})
         models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
 
         for model_name in models_to_try:
@@ -878,6 +878,7 @@ def run_usa_autopilot(
             "output_path": render_res["output_path"],
             "duration": render_res["duration"],
             "youtube_url": upload_res["url"] if upload_res else None,
+            "mode": mode,
             "yt_title": yt_title,
             "hook_comment": hook_comment,
         })
