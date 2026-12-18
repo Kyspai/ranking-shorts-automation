@@ -3,7 +3,8 @@
     "dad_reflexes",
     "last_second_saves",
     "animal_escapes",
-    "lucky_moments"
+    "lucky_moments",
+    "trick_shots"
   ],
   "used_video_ids": [
     "idvGrDqjYyY",
@@ -25,7 +26,12 @@
     "UggO5br2llo",
     "pis8z054DjI",
     "1ATQhXfHziY",
-    "VuUi8m6l8co"
+    "VuUi8m6l8co",
+    "xt5vzE0QCvk",
+    "YpMsFSR3FVY",
+    "sz3ZUsBQcec",
+    "TjySIoWIeso",
+    "I7FRjeihkQo"
   ],
   "published": [
     {
@@ -35,12 +41,12 @@
       "duration": 38.12,
       "youtube_url": "https://www.youtube.com/shorts/4JLBhnqE9Jo",
       "stats": {
-        "views": 1515,
+        "views": 1580,
         "likes": 0,
         "comments": 1,
         "title": "RANKING FASTEST DAD REFLEXES #shorts",
-        "age_hours": 52.4,
-        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+        "age_hours": 76.4,
+        "checked_utc": "2026-12-18T14:59:04.247013+00:00"
       },
       "yt_title": "RANKING FASTEST DAD REFLEXES #shorts"
     },
@@ -51,12 +57,12 @@
       "duration": 32.83,
       "youtube_url": "https://www.youtube.com/shorts/joqLaWB1Nzs",
       "stats": {
-        "views": 10,
+        "views": 431,
         "likes": 0,
         "comments": 1,
         "title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts",
-        "age_hours": 39.4,
-        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+        "age_hours": 63.4,
+        "checked_utc": "2026-12-18T14:59:04.247013+00:00"
       },
       "yt_title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts"
     },
@@ -71,8 +77,8 @@
         "likes": 0,
         "comments": 1,
         "title": "Smartest Animal Escapes Ranked! #shorts",
-        "age_hours": 16.1,
-        "checked_utc": "2026-12-17T14:58:03.868694+00:00"
+        "age_hours": 40.2,
+        "checked_utc": "2026-12-18T14:59:04.247013+00:00"
       },
       "yt_title": "Smartest Animal Escapes Ranked! #shorts"
     },
@@ -83,7 +89,25 @@
       "duration": 40.31,
       "youtube_url": "https://www.youtube.com/shorts/RcBPdpqwaU4",
       "yt_title": "RANKING LUCKIEST PEOPLE ALIVE #shorts",
-      "hook_comment": "No way #1 survived that jump! Was #2 even luckier avoiding that drone drop? 😱"
+      "hook_comment": "No way #1 survived that jump! Was #2 even luckier avoiding that drone drop? 😱",
+      "stats": {
+        "views": 1292,
+        "likes": 0,
+        "comments": 1,
+        "title": "RANKING LUCKIEST PEOPLE ALIVE #shorts",
+        "age_hours": 23.9,
+        "checked_utc": "2026-12-18T14:59:04.247013+00:00"
+      }
+    },
+    {
+      "slug": "trick_shots",
+      "timestamp_utc": "2026-12-18T15:02:03.631165+00:00",
+      "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_trick_shots_voiceover.mp4",
+      "duration": 43.02,
+      "youtube_url": "https://www.youtube.com/shorts/X0GZmvck8us",
+      "mode": "voiceover",
+      "yt_title": "RANKING UNREAL TRICK SHOTS #shorts",
+      "hook_comment": "Is Steph Curry’s full court streak at #1 more impressive than Tfue’s mid-air headshot at #2? 🎯"
     }
   ]
 }
