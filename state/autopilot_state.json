@@ -5,7 +5,8 @@
     "animal_escapes",
     "lucky_moments",
     "trick_shots",
-    "dog_reactions"
+    "dog_reactions",
+    "cat_reflexes"
   ],
   "used_video_ids": [
     "idvGrDqjYyY",
@@ -37,7 +38,12 @@
     "v5aU-eSFzK4",
     "iuIT5wc-7AQ",
     "c4Z3foI-KPg",
-    "Cs-gr_6NGv0"
+    "Cs-gr_6NGv0",
+    "8R_7KCtShkU",
+    "0PO-Zs1nooM",
+    "ptJpLivNyoE",
+    "E1k4wNXfDB8",
+    "bXjW8ylhF9Q"
   ],
   "published": [
     {
@@ -47,12 +53,12 @@
       "duration": 38.12,
       "youtube_url": "https://www.youtube.com/shorts/4JLBhnqE9Jo",
       "stats": {
-        "views": 1598,
+        "views": 1646,
         "likes": 0,
         "comments": 1,
         "title": "RANKING FASTEST DAD REFLEXES #shorts",
-        "age_hours": 84.1,
-        "checked_utc": "2026-12-18T22:44:46.810369+00:00"
+        "age_hours": 100.1,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
       },
       "yt_title": "RANKING FASTEST DAD REFLEXES #shorts"
     },
@@ -67,8 +73,8 @@
         "likes": 0,
         "comments": 1,
         "title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts",
-        "age_hours": 71.2,
-        "checked_utc": "2026-12-18T22:44:46.810369+00:00"
+        "age_hours": 87.2,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
       },
       "yt_title": "Ranking Craziest Last Second Saves Ever Caught 🤯 #shorts"
     },
@@ -83,8 +89,8 @@
         "likes": 0,
         "comments": 1,
         "title": "Smartest Animal Escapes Ranked! #shorts",
-        "age_hours": 47.9,
-        "checked_utc": "2026-12-18T22:44:46.810369+00:00"
+        "age_hours": 63.9,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
       },
       "yt_title": "Smartest Animal Escapes Ranked! #shorts"
     },
@@ -97,12 +103,12 @@
       "yt_title": "RANKING LUCKIEST PEOPLE ALIVE #shorts",
       "hook_comment": "No way #1 survived that jump! Was #2 even luckier avoiding that drone drop? 😱",
       "stats": {
-        "views": 1311,
+        "views": 1329,
         "likes": 0,
         "comments": 1,
         "title": "RANKING LUCKIEST PEOPLE ALIVE #shorts",
-        "age_hours": 31.7,
-        "checked_utc": "2026-12-18T22:44:46.810369+00:00"
+        "age_hours": 47.7,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
       }
     },
     {
@@ -115,12 +121,12 @@
       "yt_title": "RANKING UNREAL TRICK SHOTS #shorts",
       "hook_comment": "Is Steph Curry’s full court streak at #1 more impressive than Tfue’s mid-air headshot at #2? 🎯",
       "stats": {
-        "views": 353,
+        "views": 481,
         "likes": 0,
         "comments": 1,
         "title": "RANKING UNREAL TRICK SHOTS #shorts",
-        "age_hours": 7.7,
-        "checked_utc": "2026-12-18T22:44:46.810369+00:00"
+        "age_hours": 23.7,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
       }
     },
     {
@@ -131,7 +137,25 @@
       "youtube_url": "https://www.youtube.com/shorts/06MPj2ii1Cc",
       "mode": "pure",
       "yt_title": "RANKING FUNNIEST PET REACTIONS #shorts",
-      "hook_comment": "No way #1 was even a dog, but that reaction was unbeatable! Did #2 actually fool them? 😂"
+      "hook_comment": "No way #1 was even a dog, but that reaction was unbeatable! Did #2 actually fool them? 😂",
+      "stats": {
+        "views": 7,
+        "likes": 0,
+        "comments": 1,
+        "title": "RANKING FUNNIEST PET REACTIONS #shorts",
+        "age_hours": 15.9,
+        "checked_utc": "2026-12-19T14:44:23.280571+00:00"
+      }
+    },
+    {
+      "slug": "cat_reflexes",
+      "timestamp_utc": "2026-12-19T14:49:41.035257+00:00",
+      "output_path": "/home/runner/work/ranking-shorts-automation/ranking-shorts-automation/output/usa_cat_reflexes_voiceover.mp4",
+      "duration": 39.47,
+      "youtube_url": "https://www.youtube.com/shorts/aPSJJCZ3dHI",
+      "mode": "voiceover",
+      "yt_title": "RANKING FASTEST CAT REFLEXES #shorts",
+      "hook_comment": "Was #1 even a cat or an actual superhero? No way #2 dodged that snake so fast! 😱"
     }
   ]
 }
