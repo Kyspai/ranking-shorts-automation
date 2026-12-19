@@ -44,6 +44,15 @@ BANNED_TITLE_TERMS = (
     "anime",
     "video game",
     "cartoon",
+    "fortnite",
+    "valorant",
+    "pubg",
+    "call of duty",
+    "warzone",
+    "apex legends",
+    "overwatch",
+    "headshot",
+    "no scope",
     "commercial",
     "sponsored",
     "promo",
@@ -61,7 +70,7 @@ BANNED_TITLE_TERMS = (
     "nbc sports",
 )
 BANNED_TITLE_REGEX = re.compile(
-    r"\b(ad|ads|advert|advertisement|nfl|nba|mlb|nhl|f1|ufc|wwe|espn|nascar|uefa)\b",
+    r"\b(ad|ads|advert|advertisement|nfl|nba|mlb|nhl|f1|ufc|wwe|espn|nascar|uefa|cod|csgo|cs2|tfue)\b",
     re.IGNORECASE,
 )
 
