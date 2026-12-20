@@ -132,6 +132,10 @@ BGM_DUCK_RATIO_VOICEOVER = 5.0
 BGM_DUCK_THRESHOLD_PURE = 0.06
 BGM_DUCK_RATIO_PURE = 3.5
 
+# Autopilot clip pacing (4 full clips x ~7.5s = ~30s for higher retention without mid-action cutoffs)
+AUTOPILOT_CLIP_COUNT = 4
+AUTOPILOT_MAX_TOTAL_SECONDS = 33.5
+
 
 def pick_bgm_track(seed: str = "") -> Path | None:
     """Pick a deterministic copyright-free BGM track from BGM_DIR, or random if empty."""
