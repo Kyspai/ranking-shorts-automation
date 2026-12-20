@@ -348,7 +348,7 @@ def _select_topic(
 def _discover_real_clips(
     queries: list[str],
     used_ids: set[str],
-    needed: int = 5,
+    needed: int = config.AUTOPILOT_CLIP_COUNT,
 ) -> list[dict[str, Any]]:
     """Search YouTube, sort candidates by view_count descending, and verify top clips."""
     candidates: list[dict[str, Any]] = []
@@ -590,7 +590,7 @@ def _parse_and_validate_ai_script(
         raw_end = float(item.get("end_sec", raw_start + 7.0))
         # Add +1.0s post-payoff reaction buffer and anchor end_s so payoff is never cut mid-action
         end_s = max(min(total_dur, raw_end + 1.0), min(total_dur, 6.5))
-        win = max(6.5, min(9.5, end_s - max(0.0, raw_start)))
+        win = max(6.5, min(8.8, end_s - max(0.0, raw_start)))
         start_s = max(0.0, end_s - win)
         win = min(win, max(0.5, total_dur - start_s))
         item["start_sec"] = round(start_s, 2)
@@ -602,10 +602,11 @@ def _parse_and_validate_ai_script(
     if len(seen_idx) != len(clips) or len(seen_rank) != len(clips):
         return None, f"duplicate/missing clip_index={sorted(seen_idx)} or rank={sorted(seen_rank)}"
 
-    # Keep total duration <= 44.5s while preserving end_s payoffs (trim from start_sec)
+    # Keep total duration <= AUTOPILOT_MAX_TOTAL_SECONDS while preserving end_s payoffs (trim from start_sec)
     total_win = sum(float(it["duration"]) for it in ordered)
-    if total_win > 44.5:
-        excess = total_win - 44.5
+    max_total = float(getattr(config, "AUTOPILOT_MAX_TOTAL_SECONDS", 33.5))
+    if total_win > max_total:
+        excess = total_win - max_total
         for it in ordered:
             trim = min(excess, max(0.0, float(it["duration"]) - 6.0))
             if trim > 0:
@@ -650,20 +651,21 @@ def _generate_clip_aware_script(
                     "mime_type": "image/jpeg",
                 })
 
+        n_clips = len(clips)
         prompt = (
             f"You are directing a viral US YouTube Ranking Short titled "
             f"'{topic['title_line1']} {topic['title_line2']}'.\n"
-            f"Here are the 5 verified clips:\n" + "\n".join(clip_lines) + "\n\n"
+            f"Here are the {n_clips} verified clips:\n" + "\n".join(clip_lines) + "\n\n"
             + (f"{performance_context}\n\n" if performance_context else "")
             + f"Read the yellow timestamps (e.g. '12.4s') on each 6x4 contact sheet carefully. "
             f"Return a JSON object with:\n"
-            f"1) 'ordered_clips': array of exactly 5 objects covering clip_index 0..4, ranked 5 down to 1 "
+            f"1) 'ordered_clips': array of exactly {n_clips} objects covering clip_index 0..{n_clips - 1}, ranked {n_clips} down to 1 "
             f"(rank 1 MUST be the most shocking/impressive clip):\n"
-            f"   - clip_index (int 0..4)\n"
-            f"   - rank (int 1..5, unique)\n"
+            f"   - clip_index (int 0..{n_clips - 1})\n"
+            f"   - rank (int 1..{n_clips}, unique)\n"
             f"   - start_sec (float >= 0, right before the buildup/action starts)\n"
             f"   - end_sec (float <= total_duration, MUST be STRICTLY AFTER the save/catch/escape/payoff is 100% "
-            f"COMPLETE plus reaction — NEVER cut mid-action! Choose end_sec - start_sec between 6.5 and 9.0 seconds)\n"
+            f"COMPLETE plus reaction — NEVER cut mid-action! Choose end_sec - start_sec between 6.5 and 8.5 seconds)\n"
             f"   - label (2 crisp words describing what actually happens in THAT clip)\n"
             f"   - commentary (10-14 words punchy US English narration specifically describing THAT clip, "
             f"referencing its rank like 'At number three...' or 'Taking number one...')\n"
@@ -756,11 +758,12 @@ def run_usa_autopilot(
 
     print(f"[autopilot] Selected US topic: {slug} ({topic['title_line1']} / {topic['title_line2']})")
     used_ids = set(state.get("used_video_ids") or [])
-    clips_found = _discover_real_clips(topic["search_queries"], used_ids=used_ids, needed=5)
+    clip_count = int(getattr(config, "AUTOPILOT_CLIP_COUNT", 4))
+    clips_found = _discover_real_clips(topic["search_queries"], used_ids=used_ids, needed=clip_count)
 
     # Compute each clip's climax window upfront for both Gemini Vision & FFmpeg render
     for idx, c in enumerate(clips_found):
-        target_dur = 7.2 if idx == 4 else 6.4
+        target_dur = 8.0 if idx == clip_count - 1 else 7.2
         c["target_dur"] = target_dur
         c["start_sec"] = detect_climax_start(c["local_path"], target_dur, float(c["meta"]["duration"]))
 
@@ -783,12 +786,12 @@ def run_usa_autopilot(
             })
         yt_title = str(ai_script.get("yt_title") or topic["yt_title"]).strip()
     else:
-        labels = topic["labels"]
-        commentaries = topic["commentaries"]
-        for idx in range(5):
-            rank = 5 - idx
+        labels = topic["labels"][-clip_count:]
+        commentaries = topic["commentaries"][-clip_count:]
+        for idx in range(clip_count):
+            rank = clip_count - idx
             c = clips_found[idx]
-            dur = 7.2 if rank == 1 else 6.4
+            dur = 8.0 if rank == 1 else 7.2
             start_s = detect_climax_start(c["local_path"], dur, float(c["meta"]["duration"]))
             manifest_clips.append({
                 "rank": rank,
