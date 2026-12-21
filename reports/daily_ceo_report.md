@@ -1,14 +1,14 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
-## 2026-12-21 (08:23 UTC · SAĞLIKLI)
+## 2026-12-21 (22:11 UTC · HATA)
 
-- **Tetikleyen:** `schedule` | **Son Autopilot Run:** [50691359788](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50691359788) (`success`, deneme `1`, `2026-12-20T22:54:50Z`)
-- **Konu & Video:** `wild_catches (RANKING UNREAL / ONE HAND CATCHES)` | Süre: `32.02s` | YouTube: https://www.youtube.com/shorts/uRjYEoBMovM (Aktif (`200 OK` · RANKING UNREAL ONE HAND CATCHES #shorts))
-- **Klipler & Müzik:** `Selected 4/4 clips (HD=4, SD fallback=0)` | BGM: `hiphop_101.mp3 (vol=0.18, duck=on)`
-- **Gemini Vision Kesim:** Aktif (`Gemini Vision (gemini-3.5-flash) directed cuts: #4=clip0[0.5..8.5s], #3=clip1[8.5..16.5s], #2=clip2[0.5..8.5s], #1=clip3[2.5..10.5s]`)
-- **Hook Yorum:** Atıldı (`No way #1 caught that in the crowd for $4,000! Was #2 even more insane? 😱`)
+- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50910225989](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50910225989) (`failure`, deneme `1`, `2026-12-21T22:05:01Z`)
+- **Konu & Video:** `clever_animals (RANKING GENIUS / ANIMAL MOVES)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
+- **Klipler & Müzik:** `Selected 2/4 clips (HD=2, SD fallback=0)` | BGM: `—`
+- **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
+- **Hook Yorum:** Uyarı (`atılmadı`)
 - **Kanal Stoku:** `10` yayınlanmış Shorts · `48` benzersiz klip kullanıldı
-- **Auto-Healer:** Müdahale gerekmedi.
+- **Auto-Healer:** Geçici hata/timeout olasılığına karşı `run 50910225989` otomatik yeniden tetiklendi (`rerun-failed-jobs`).
 
 ## 2026-12-20 (14:57 UTC · HATA)
 
