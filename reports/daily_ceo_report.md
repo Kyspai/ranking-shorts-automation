@@ -1,5 +1,15 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
+## 2026-12-22 (04:14 UTC · HATA)
+
+- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50962132900](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50962132900) (`failure`, deneme `1`, `2026-12-22T03:20:10Z`)
+- **Konu & Video:** `clever_animals (RANKING GENIUS / ANIMAL MOVES)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
+- **Klipler & Müzik:** `Selected 1/4 clips (HD=1, SD fallback=0)` | BGM: `—`
+- **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
+- **Hook Yorum:** Uyarı (`atılmadı`)
+- **Kanal Stoku:** `10` yayınlanmış Shorts · `48` benzersiz klip kullanıldı
+- **Auto-Healer:** Geçici hata/timeout olasılığına karşı `run 50962132900` otomatik yeniden tetiklendi (`rerun-failed-jobs`).
+
 ## 2026-12-21 (22:11 UTC · HATA)
 
 - **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50910225989](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50910225989) (`failure`, deneme `1`, `2026-12-21T22:05:01Z`)
