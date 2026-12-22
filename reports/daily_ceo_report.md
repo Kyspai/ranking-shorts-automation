@@ -1,8 +1,8 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
-## 2026-12-22 (08:01 UTC · HATA)
+## 2026-12-22 (14:52 UTC · HATA)
 
-- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50962132900](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50962132900) (`failure`, deneme `2`, `2026-12-22T03:20:10Z`)
+- **Tetikleyen:** `schedule` | **Son Autopilot Run:** [50962132900](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50962132900) (`failure`, deneme `2`, `2026-12-22T03:20:10Z`)
 - **Konu & Video:** `clever_animals (RANKING GENIUS / ANIMAL MOVES)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
 - **Klipler & Müzik:** `Selected 2/4 clips (HD=2, SD fallback=0)` | BGM: `—`
 - **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
@@ -11,18 +11,16 @@
 - **Auto-Healer:** Kalıcı hata veya tekrar başarısızlığı — kullanıcı/kod müdahalesi gerekiyor.
 
 ### Gemini Kök Neden & Hotfix Önerisi
-Selam Mühendis. Loglara ve hataya baktığımızda sistemin tam bir **"Veri Kıtlığı ve Katı Doğrulama (Strict Validation)"** duvarına çarptığını görüyoruz. 
+Baş mühendis olarak kök neden analizi ve uygulanacak sıcak düzeltme (hotfix) adımları aşağıdadır:
 
-İşte kök neden ve 3 maddelik net hotfix aksiyon planı:
+1. **Kök Neden:** 
+   Arama sorgularındaki `#shorts` ifadesinin `yt-dlp` arama algoritmasını kısıtlaması ve katı klip doğrulama (süre/dikey format/indirme) filtreleri nedeniyle hedeflenen 4 klip yerine yalnızca 2 geçerli aday bulunabilmiş; pipeline esnek bir töolerans mekanizmasına sahip olmadığı için `RuntimeError` fırlatarak çökmüştür.
 
-1. **Kök Neden (Data & Validation Mismatches):**
-   `yt-dlp` sorguları (`genius animal smart moment...` vb.) hedeflenen adet/süre/kalite kriterlerine uyan yeterli sayıda video indirememiş veya indirilen videolar FFmpeg ön işleminden geçerken filtrelere takılarak elenmiştir. Kod, talep edilen 4 klip yerine sadece 2 adet bulduğu için emniyet sibopunu (`RuntimeError`) tetikleyip pipeline'ı durdurmuştur.
+2. **Hotfix Aksiyonu 1 (Sorgu ve Algoritma İyileştirmesi):** 
+   Arama sorgularından `#shorts` ekini kaldırın (metin aramasını bozar) ve `yt-dlp` arama limitini artırarak (örneğin `ytsearch5:` yerine `ytsearch15:`) filtrelenecek aday video havuzunu genişletin.
 
-2. **Aksiyon 1: Esnek Hata Toleransı (Fallback & Soft-Fail):**
-   Python kodundaki `RuntimeError` fırlatan katı kontrol bloğunu yumuşat. İstenen sayı (4) bulunamasa bile, eldeki minimum miktar (örn: 2 veya 3) ile Shorts oluşturmaya devam edecek bir **fallback mekanizması** veya **dinamik sorgu genişletme** ekle.
-
-3. **Aksiyon 2: Sorgu Çeşitlendirmesi ve `yt-dlp` Parametreleri:**
-   Arama sorgularındaki `#shorts` zorunluluğunu kaldır veya alternatif anahtar kelimeler ekle. `yt-dlp` indirme filtrelerinde (duration, min-resolution) esneklik sağlayarak havuzdaki geçerli klip oranını
+3. **Hotfix Aksiyonu 2 (Kod Toleransı ve Fallback):** 
+   Klip toplama döngüsüne fallback mekanizması ekleyin: Yeterli klip bulunamadığında süreci çökertmek (`RuntimeError`) yerine, mevcut geçerli kliplerle (>=2) videoyu oluşturmaya devam edin veya ikincil/genel bir yedek sorgu (backup search query) listesini otomatik devreye sokun.
 
 ## 2026-12-21 (22:11 UTC · HATA)
 
