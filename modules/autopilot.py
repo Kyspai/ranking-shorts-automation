@@ -359,9 +359,9 @@ def _discover_real_clips(
         ydl_opts["cookiefile"] = cookiefile
     ydl = yt_dlp.YoutubeDL(ydl_opts)
 
-    for q in queries:
-        print(f"[autopilot] Searching: {q}")
-        res = ydl.extract_info(f"ytsearch25:{q}", download=False)
+    def _collect_from_query(q_str: str) -> None:
+        print(f"[autopilot] Searching: {q_str}")
+        res = ydl.extract_info(f"ytsearch30:{q_str}", download=False)
         for entry in res.get("entries") or []:
             if not entry:
                 continue
@@ -388,6 +388,25 @@ def _discover_real_clips(
                 "views": views,
                 "dur": dur,
             })
+
+    for q in queries:
+        _collect_from_query(q)
+
+    # Auto-broaden overly specific queries (e.g. strip 'caught on camera' / '#shorts') if pool is too thin
+    if len(candidates) < needed * 2:
+        broad_queries: list[str] = []
+        for q in queries:
+            cleaned = re.sub(r"(?i)(?:\bcaught on camera\b|#shorts\b|\bshorts\b)", "", q)
+            cleaned = " ".join(cleaned.split())
+            if cleaned and cleaned.lower() not in {x.lower() for x in queries} and cleaned not in broad_queries:
+                broad_queries.append(cleaned)
+            short_q = " ".join(cleaned.split()[:3])
+            if short_q and len(short_q.split()) >= 2 and short_q not in broad_queries:
+                broad_queries.append(short_q)
+        for bq in broad_queries:
+            if len(candidates) >= needed * 3:
+                break
+            _collect_from_query(bq)
 
     # Prefer proven (>=50K views) tight single-action Shorts (<=28s) first; everything else by view_count.
     # The view floor stops near-zero-view random uploads from jumping the queue just for being short.
@@ -753,13 +772,35 @@ def run_usa_autopilot(
     performance_context = _build_performance_context(state)
     if performance_context:
         print("[memory] Feeding channel winners/flops into Gemini:\n" + performance_context)
-    topic = _select_topic(topics, state, topic_slug)
-    slug = topic["slug"]
-
-    print(f"[autopilot] Selected US topic: {slug} ({topic['title_line1']} / {topic['title_line2']})")
     used_ids = set(state.get("used_video_ids") or [])
     clip_count = int(getattr(config, "AUTOPILOT_CLIP_COUNT", 4))
-    clips_found = _discover_real_clips(topic["search_queries"], used_ids=used_ids, needed=clip_count)
+    max_topic_tries = 1 if topic_slug else 3
+    topic: dict[str, Any] | None = None
+    slug = ""
+    clips_found: list[dict[str, Any]] = []
+    last_clip_err: Exception | None = None
+
+    for attempt_idx in range(max_topic_tries):
+        candidate_topic = _select_topic(topics, state, topic_slug)
+        candidate_slug = candidate_topic["slug"]
+        print(f"[autopilot] Selected US topic: {candidate_slug} ({candidate_topic['title_line1']} / {candidate_topic['title_line2']})")
+        try:
+            clips_found = _discover_real_clips(candidate_topic["search_queries"], used_ids=used_ids, needed=clip_count)
+            topic = candidate_topic
+            slug = candidate_slug
+            break
+        except RuntimeError as exc:
+            last_clip_err = exc
+            print(f"[autopilot] Topic '{candidate_slug}' had insufficient clips ({exc}); skipping to next topic...")
+            if candidate_slug not in state["used_topics"]:
+                state["used_topics"].append(candidate_slug)
+            if update_state:
+                _save_state(state)
+            if attempt_idx == max_topic_tries - 1:
+                raise
+
+    if topic is None:
+        raise last_clip_err or RuntimeError("Failed to select a valid topic with enough clips.")
 
     # Compute each clip's climax window upfront for both Gemini Vision & FFmpeg render
     for idx, c in enumerate(clips_found):
