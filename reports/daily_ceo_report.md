@@ -1,14 +1,28 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
-## 2026-12-22 (04:14 UTC · HATA)
+## 2026-12-22 (08:01 UTC · HATA)
 
-- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50962132900](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50962132900) (`failure`, deneme `1`, `2026-12-22T03:20:10Z`)
+- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [50962132900](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/50962132900) (`failure`, deneme `2`, `2026-12-22T03:20:10Z`)
 - **Konu & Video:** `clever_animals (RANKING GENIUS / ANIMAL MOVES)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
-- **Klipler & Müzik:** `Selected 1/4 clips (HD=1, SD fallback=0)` | BGM: `—`
+- **Klipler & Müzik:** `Selected 2/4 clips (HD=2, SD fallback=0)` | BGM: `—`
 - **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
 - **Hook Yorum:** Uyarı (`atılmadı`)
 - **Kanal Stoku:** `10` yayınlanmış Shorts · `48` benzersiz klip kullanıldı
-- **Auto-Healer:** Geçici hata/timeout olasılığına karşı `run 50962132900` otomatik yeniden tetiklendi (`rerun-failed-jobs`).
+- **Auto-Healer:** Kalıcı hata veya tekrar başarısızlığı — kullanıcı/kod müdahalesi gerekiyor.
+
+### Gemini Kök Neden & Hotfix Önerisi
+Selam Mühendis. Loglara ve hataya baktığımızda sistemin tam bir **"Veri Kıtlığı ve Katı Doğrulama (Strict Validation)"** duvarına çarptığını görüyoruz. 
+
+İşte kök neden ve 3 maddelik net hotfix aksiyon planı:
+
+1. **Kök Neden (Data & Validation Mismatches):**
+   `yt-dlp` sorguları (`genius animal smart moment...` vb.) hedeflenen adet/süre/kalite kriterlerine uyan yeterli sayıda video indirememiş veya indirilen videolar FFmpeg ön işleminden geçerken filtrelere takılarak elenmiştir. Kod, talep edilen 4 klip yerine sadece 2 adet bulduğu için emniyet sibopunu (`RuntimeError`) tetikleyip pipeline'ı durdurmuştur.
+
+2. **Aksiyon 1: Esnek Hata Toleransı (Fallback & Soft-Fail):**
+   Python kodundaki `RuntimeError` fırlatan katı kontrol bloğunu yumuşat. İstenen sayı (4) bulunamasa bile, eldeki minimum miktar (örn: 2 veya 3) ile Shorts oluşturmaya devam edecek bir **fallback mekanizması** veya **dinamik sorgu genişletme** ekle.
+
+3. **Aksiyon 2: Sorgu Çeşitlendirmesi ve `yt-dlp` Parametreleri:**
+   Arama sorgularındaki `#shorts` zorunluluğunu kaldır veya alternatif anahtar kelimeler ekle. `yt-dlp` indirme filtrelerinde (duration, min-resolution) esneklik sağlayarak havuzdaki geçerli klip oranını
 
 ## 2026-12-21 (22:11 UTC · HATA)
 
