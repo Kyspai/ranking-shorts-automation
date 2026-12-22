@@ -86,15 +86,8 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
         run: |
-          MODE="${{ inputs.mode }}"
-          if [ -z "$MODE" ]; then
-            if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "15 22 * * *" ]; then
-              MODE="pure"
-            else
-              MODE="voiceover"
-            fi
-          fi
-          echo "[workflow] Selected A/B mode: $MODE (event=${{ github.event_name }}, schedule=${{ github.event.schedule }})"
+          MODE="${{ inputs.mode || 'voiceover' }}"
+          echo "[workflow] Selected mode: $MODE (event=${{ github.event_name }}, schedule=${{ github.event.schedule }})"
           ARGS="--mode $MODE --order shuffle --privacy ${{ inputs.privacy || 'public' }}"
           if [ -n "${{ inputs.topic }}" ]; then
             ARGS="$ARGS --topic ${{ inputs.topic }}"
