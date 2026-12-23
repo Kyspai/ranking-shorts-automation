@@ -1,14 +1,14 @@
 # Peak Reflexes — Günlük CEO & Sistem Raporu
 
-## 2026-12-23 (02:46 UTC · HATA)
+## 2026-12-23 (14:44 UTC · SAĞLIKLI)
 
-- **Tetikleyen:** `workflow_run` | **Son Autopilot Run:** [51227065696](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/51227065696) (`cancelled`, deneme `1`, `2026-12-23T02:20:27Z`)
-- **Konu & Video:** `near_misses (RANKING CRAZIEST / NEAR MISSES)` | Süre: `—` | YouTube: — (Atlandı (run başarısız))
-- **Klipler & Müzik:** `Selected 4/4 clips (HD=4, SD fallback=0)` | BGM: `—`
-- **Gemini Vision Kesim:** UNKNOWN (`bilgi yok`)
-- **Hook Yorum:** Uyarı (`atılmadı`)
-- **Kanal Stoku:** `11` yayınlanmış Shorts · `52` benzersiz klip kullanıldı
-- **Auto-Healer:** Geçici hata/timeout olasılığına karşı `run 51227065696` otomatik yeniden tetiklendi (`rerun`).
+- **Tetikleyen:** `schedule` | **Son Autopilot Run:** [51227065696](https://github.com/Kyspai/ranking-shorts-automation/actions/runs/51227065696) (`success`, deneme `2`, `2026-12-23T02:20:27Z`)
+- **Konu & Video:** `near_misses (RANKING CRAZIEST / NEAR MISSES)` | Süre: `33.53s` | YouTube: https://www.youtube.com/shorts/uafdAhXDrJM (Aktif (`200 OK` · RANKING CRAZIEST NEAR MISSES #shorts))
+- **Klipler & Müzik:** `Selected 4/4 clips (HD=4, SD fallback=0)` | BGM: `trap_1068.mp3 (vol=0.15, duck=on)`
+- **Gemini Vision Kesim:** Aktif (`Gemini Vision (gemini-3.5-flash) directed cuts: #4=clip3[13.8..22.0s], #3=clip2[1.5..10.0s], #2=clip1[1.5..9.8s], #1=clip0[4.5..13.0s]`)
+- **Hook Yorum:** Atıldı (`No way #1 survived dangling over that bridge! Was #2 even crazier dodging that SUV? 😱`)
+- **Kanal Stoku:** `12` yayınlanmış Shorts · `56` benzersiz klip kullanıldı
+- **Auto-Healer:** Müdahale gerekmedi.
 
 ## 2026-12-22 (14:52 UTC · HATA)
 
