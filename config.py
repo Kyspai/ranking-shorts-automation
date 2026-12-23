@@ -135,6 +135,7 @@ BGM_DUCK_RATIO_PURE = 3.5
 # Autopilot clip pacing (4 full clips x ~7.5s = ~30s for higher retention without mid-action cutoffs)
 AUTOPILOT_CLIP_COUNT = 4
 AUTOPILOT_MAX_TOTAL_SECONDS = 33.5
+MIN_HOURS_BETWEEN_PUBLISHES = 10.0
 
 
 def pick_bgm_track(seed: str = "") -> Path | None:
