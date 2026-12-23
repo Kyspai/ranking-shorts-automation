@@ -755,6 +755,29 @@ def _build_hook_comment(
     return templates[idx][:220]
 
 
+def _hours_since_last_publish(state: dict[str, Any]) -> float | None:
+    """Return hours elapsed since the most recent published YouTube Short in state."""
+    now = datetime.now(timezone.utc)
+    latest_ts: datetime | None = None
+    for entry in state.get("published") or []:
+        if not entry.get("youtube_url"):
+            continue
+        raw_ts = str(entry.get("timestamp_utc") or "").strip()
+        if not raw_ts:
+            continue
+        try:
+            dt = datetime.fromisoformat(raw_ts)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if latest_ts is None or dt > latest_ts:
+                latest_ts = dt
+        except ValueError:
+            continue
+    if latest_ts is None:
+        return None
+    return max(0.0, (now - latest_ts).total_seconds() / 3600.0)
+
+
 def run_usa_autopilot(
     topic_slug: str | None = None,
     mode: str = "voiceover",
@@ -767,6 +790,20 @@ def run_usa_autopilot(
     """Run one complete US-targeted Ranking Short production (and optional YouTube upload) cycle."""
     topics = _load_topics()
     state = _load_state()
+
+    min_hours = float(getattr(config, "MIN_HOURS_BETWEEN_PUBLISHES", 10.0))
+    if publish and not topic_slug and min_hours > 0:
+        elapsed_h = _hours_since_last_publish(state)
+        if elapsed_h is not None and elapsed_h < min_hours:
+            print(
+                f"[autopilot] Skipping publish: last upload was {elapsed_h:.1f}h ago "
+                f"(< {min_hours:.1f}h spacing guard)."
+            )
+            return {
+                "skipped": True,
+                "reason": "min_publish_spacing",
+                "hours_since_last": round(elapsed_h, 2),
+            }
     try:
         _refresh_performance(state)
     except Exception as exc:
