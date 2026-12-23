@@ -2,10 +2,10 @@ name: Daily USA Prime-Time Autopilot
 
 on:
   schedule:
-    # 14:15 UTC = 17:15 TSI = 09:15 EST / 06:15 PST (US Morning Shorts window)
-    - cron: "15 14 * * *"
-    # 22:15 UTC = 01:15 TSI = 17:15 EST / 14:15 PST (US Evening Prime-Time Shorts window)
-    - cron: "15 22 * * *"
+    # 12:15 UTC = 15:15 TSI = 07:15 EST (US Morning Shorts window)
+    - cron: "15 12 * * *"
+    # 23:15 UTC = 02:15 TSI = 18:15 EST (US Evening Prime-Time Shorts window, 11h apart)
+    - cron: "15 23 * * *"
   workflow_dispatch:
     inputs:
       topic:
