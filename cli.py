@@ -228,6 +228,9 @@ def _cmd_autopilot(args: argparse.Namespace) -> int:
         privacy=args.privacy,
         update_state=not args.no_state,
     )
+    if res.get("skipped"):
+        print(f"\nAutopilot skipped cleanly: {res.get('reason')} (hours_since_last={res.get('hours_since_last')}h)")
+        return 0
     _print_render_summary(res["render"])
     print(f"  Manifest: {res['manifest_path']}")
     print(f"  Metadata: {res['meta_path']}")
