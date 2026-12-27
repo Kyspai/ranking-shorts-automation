@@ -2,9 +2,9 @@ name: Daily USA Prime-Time Autopilot
 
 on:
   schedule:
-    # 12:15 UTC = 15:15 TSI = 07:15 EST (US Morning Shorts window)
-    - cron: "15 12 * * *"
-    # 23:15 UTC = 02:15 TSI = 18:15 EST (US Evening Prime-Time Shorts window, 11h apart)
+    # 09:15 UTC (accounts for ~4-5h GitHub cron lag -> lands ~13:30-14:30 UTC / US Morning)
+    - cron: "15 9 * * *"
+    # 23:15 UTC (lands ~02:30 UTC / US Evening Prime-Time, ~12h after Slot 1)
     - cron: "15 23 * * *"
   workflow_dispatch:
     inputs:
